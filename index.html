@@ -192,7 +192,7 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
   .gz-step:disabled { opacity: .35; cursor: default; }
   .gz-chart .gz-hit { cursor: pointer; }
   .gz-link { font: inherit; font-size: var(--cds-font-size-caption); background-color: color-mix(in srgb, var(--gz-c0) 12%, transparent); border: 0; border-radius: 999px; padding: 6px 12px; color: var(--gz-c0); cursor: pointer; font-weight: var(--cds-font-weight-medium); }
-  .gz-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: var(--gz-gap); margin-bottom: var(--gz-gap); }
+  .gz-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: var(--gz-gap); margin-bottom: var(--gz-gap); }
   .gz-kpi { display: flex; flex-direction: column; gap: 10px; }
   .gz-kpi-head { display: flex; align-items: center; gap: 10px; }
   .gz-ico { flex: none; width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; background-color: color-mix(in srgb, var(--gz-c0) 12%, transparent); color: var(--gz-c0); }
@@ -331,10 +331,20 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 <div class="gz-big" data-draw="k-purch" data-field="purchases" data-row="0" data-source="headline"></div>
 <div class="gz-sub" data-for-view="day month year"><span class="gz-chip" data-draw="k-purch-chg" data-field="purchases_change_pct" data-row="0" data-source="headline">—</span> vs a year earlier</div><div class="gz-sub" data-for-view="all" hidden="">All months on file</div>
 </div>
+<div class="gz-card gz-kpi" id="k-exp">
+<div class="gz-kpi-head"><span class="gz-ico" aria-hidden="true" style="background-color: color-mix(in srgb, #f08c3a 14%, transparent); color: #f08c3a"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18"/><path d="M16 15h2"/></svg></span><h3>Expenses</h3></div>
+<div class="gz-big" data-draw="k-exp" data-source="net_profit" data-field="expenses" data-row="0">—</div>
+<div class="gz-sub" data-draw="k-exp-sub">—</div>
+</div>
 <div class="gz-card gz-kpi" id="k-gp">
 <div class="gz-kpi-head"><span aria-hidden="true" class="gz-ico"><svg fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24"><rect height="12" rx="3" width="18" x="3" y="6"></rect><circle cx="12" cy="12" r="2.5"></circle></svg></span><h3>Gross profit</h3></div>
 <div class="gz-big" data-draw="k-gp" data-field="gross_profit" data-row="0" data-source="headline"></div>
 <div class="gz-sub" data-for-view="day month year"><span class="gz-chip gz-up" data-draw="k-gp-chg" data-field="gross_profit_change_pct" data-row="0" data-source="headline">—</span> vs a year earlier</div><div class="gz-sub" data-for-view="all" hidden="">All months on file</div>
+</div>
+<div class="gz-card gz-kpi" id="k-net">
+<div class="gz-kpi-head"><span class="gz-ico" aria-hidden="true" style="background-color: color-mix(in srgb, #10b981 14%, transparent); color: #10b981"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><path d="M17 7.5c0-1.9-2.2-3-5-3s-5 1.1-5 3 2.2 2.6 5 3 5 1.1 5 3-2.2 3-5 3-5-1.1-5-3"/></svg></span><h3>Profit after expenses</h3></div>
+<div class="gz-big" data-draw="k-net" data-source="net_profit" data-field="net_profit" data-row="0">—</div>
+<div class="gz-sub" data-draw="k-net-sub">—</div>
 </div>
 <div class="gz-card gz-kpi" id="k-margin">
 <div class="gz-kpi-head"><span aria-hidden="true" class="gz-ico"><svg fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24"><path d="M19 5L5 19"></path><circle cx="7" cy="7" r="2.5"></circle><circle cx="17" cy="17" r="2.5"></circle></svg></span><h3>Gross margin</h3></div>
@@ -1551,6 +1561,63 @@ dash.draw('store-rows', (tb) => {
     return tr;
   }));
 });
+</script>
+<script>
+// Expenses and profit after expenses, beside the sales cards.
+// Sales stores are named without "Gaisano "; expense branches with it.
+dash.calc('net_profit', {
+  inputs: ['monthly', 'opex'],
+  title: 'Expenses and profit after expenses for the chosen period',
+  description: 'Expenses from the OPEX workbook for the same months as the sales cards: all branches and head offices, or the chosen store only. Profit after expenses is sales minus purchases minus expenses.',
+  fn: (monthly, opex) => {
+    const {view = 'month', store = '', dept = 'all', month = '', year = ''} = dash.params();
+    const mm = gz.months(monthly, store, dept);
+    const keys = [...mm.keys()];
+    if (!keys.length) return [];
+    let cur;
+    if (view === 'all') cur = keys;
+    else if (view === 'year') { const y = keys.some((k) => k.startsWith(year + '-')) ? year : keys[keys.length - 1].slice(0, 4); cur = keys.filter((k) => k.startsWith(y + '-')); }
+    else cur = [keys.includes(month) ? month : keys[keys.length - 1]];
+    const oxMonths = [...new Set((opex || []).map((r) => r.month))].sort();
+    const base = {expenses: null, expenses_pct: null, net_profit: null, net_pct: null, note: '', scope: store ? 'Gaisano ' + store + ' only' : 'all branches & head offices'};
+    if (!oxMonths.length) return [{...base, note: 'No expense data loaded'}];
+    if (dept !== 'all') return [{...base, note: 'Expenses aren’t split by business · choose Both'}];
+    const have = new Set(oxMonths);
+    if (!cur.every((k) => have.has(k))) return [{...base, note: 'Expenses only from ' + gz.label(oxMonths[0]) + ' · pick a 2026 month or year'}];
+    const want = new Set(cur);
+    const rows = opex.filter((r) => want.has(r.month) && (!store || r.branch.replace(/^Gaisano /, '') === store));
+    if (store && !rows.length) return [{...base, note: 'No expenses found for this store'}];
+    const perDay = view === 'day';
+    const d = perDay ? cur.reduce((a, k) => a + gz.days(k), 0) : 1;
+    let s = 0, p = 0;
+    for (const k of cur) { const o = mm.get(k); s += o.s; p += o.p; }
+    const e = rows.reduce((a, r) => a + (+r.amount || 0), 0);
+    const net = s - p - e;
+    return [{...base, expenses: gz.r1(e / d, 2), expenses_pct: s ? gz.r1(e / s * 100) : null, net_profit: gz.r1(net / d, 2), net_pct: s ? gz.r1(net / s * 100) : null}];
+  }
+});
+(() => {
+  const row = () => { const h = dash.data('net_profit'); return h.status === 'ok' && h.data && h.data[0]; };
+  const chip = (text, cls) => { const c = document.createElement('span'); c.className = 'gz-chip' + (cls ? ' ' + cls : ''); c.textContent = text; return c; };
+  dash.draw('k-exp', (el) => { const r = row(); el.textContent = r && r.expenses != null ? gz.money(r.expenses) : '—'; });
+  dash.draw('k-net', (el) => {
+    const r = row();
+    el.textContent = r && r.net_profit != null ? gz.money(r.net_profit) : '—';
+    el.classList.toggle('gz-down', !!(r && r.net_profit != null && r.net_profit < 0));
+  });
+  dash.draw('k-exp-sub', (el) => {
+    const r = row();
+    if (!r) { el.textContent = '—'; return; }
+    if (r.expenses == null) { el.textContent = r.note; return; }
+    el.replaceChildren(chip(r.expenses_pct.toFixed(1) + '% of sales'), document.createTextNode(r.scope));
+  });
+  dash.draw('k-net-sub', (el) => {
+    const r = row();
+    if (!r) { el.textContent = '—'; return; }
+    if (r.net_profit == null) { el.textContent = r.note; return; }
+    el.replaceChildren(chip(r.net_pct.toFixed(1) + '% of sales', r.net_profit >= 0 ? 'gz-up' : 'gz-down'), document.createTextNode('sales − purchases − expenses'));
+  });
+})();
 </script>
 <script>
 // Expenses per branch (OPEX 2026 workbook)
