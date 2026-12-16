@@ -275,8 +275,19 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 </div>
 <p class="gz-units">Amounts in Philippine pesos (₱) · chart axes in millions (M)</p>
 </header>
-<p class="gz-lede" id="summary"><b class="" data-draw="h-period" data-field="period_label" data-row="0" data-source="headline">—</b>: sales of <b class="" data-draw="h-sales" data-field="sales" data-row="0" data-source="headline">—</b><span data-for-view="day" hidden=""> a day on average</span><span data-for-view="day month year">, <b class="gz-down" data-draw="h-change" data-field="sales_change_pct" data-row="0" data-source="headline">—</b> against <span data-draw="h-compare" data-field="compare_label" data-row="0" data-source="headline">—</span></span><span data-for-view="all" hidden=""> in total, every month on file</span>. Gross margin was <b class="" data-draw="h-margin" data-field="margin_pct" data-row="0" data-source="headline">—</b>.</p>
-<div class="gz-bar gz-card" id="controls">
+<style>
+  .gz-tabs { display: flex; gap: 6px; padding: 6px; background-color: var(--color-panel); border-radius: 999px; margin: 0 0 var(--gz-gap); width: fit-content; max-width: 100%; box-sizing: border-box; }
+  .gz-tabs button { font: inherit; font-size: 15px; font-weight: 600; border: 0; border-radius: 999px; padding: 11px 22px; background: transparent; color: var(--color-fg-muted); cursor: pointer; white-space: nowrap; }
+  .gz-tabs button:hover { color: var(--color-fg); }
+  .gz-tabs button[aria-selected="true"] { background-color: var(--gz-c0); color: #fff; box-shadow: 0 4px 12px color-mix(in srgb, var(--gz-c0) 35%, transparent); }
+  @media (max-width: 560px) { .gz-tabs { width: 100%; } .gz-tabs button { flex: 1; padding: 11px 8px; font-size: 14px; } }
+</style>
+<nav class="gz-tabs" id="page-tabs" role="tablist" aria-label="Pages">
+  <button type="button" role="tab" data-tab="sales" aria-selected="true">Sales &amp; purchases</button>
+  <button type="button" role="tab" data-tab="expenses" aria-selected="false">Expenses per branch</button>
+</nav>
+<p class="gz-lede" id="summary" data-panel="sales"><b class="" data-draw="h-period" data-field="period_label" data-row="0" data-source="headline">—</b>: sales of <b class="" data-draw="h-sales" data-field="sales" data-row="0" data-source="headline">—</b><span data-for-view="day" hidden=""> a day on average</span><span data-for-view="day month year">, <b class="gz-down" data-draw="h-change" data-field="sales_change_pct" data-row="0" data-source="headline">—</b> against <span data-draw="h-compare" data-field="compare_label" data-row="0" data-source="headline">—</span></span><span data-for-view="all" hidden=""> in total, every month on file</span>. Gross margin was <b class="" data-draw="h-margin" data-field="margin_pct" data-row="0" data-source="headline">—</b>.</p>
+<div class="gz-bar gz-card" id="controls" data-panel="sales">
 <div class="gz-ctl">
 <div aria-label="View" class="gz-seg" id="view-switch" role="group">
 <button aria-pressed="true" data-view="month" type="button">Per month</button>
@@ -309,7 +320,7 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 <button class="gz-link" hidden="" id="clear-store" type="button">Show all stores ✕</button>
 </div>
 </div>
-<div class="gz-kpis" id="headline">
+<div class="gz-kpis" id="headline" data-panel="sales">
 <div class="gz-card gz-kpi" id="k-sales">
 <div class="gz-kpi-head"><span aria-hidden="true" class="gz-ico"><svg fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"></path><path d="M14 7h7v7"></path></svg></span><h3>Sales</h3></div>
 <div class="gz-big" data-draw="k-sales" data-field="sales" data-row="0" data-source="headline"></div>
@@ -331,7 +342,7 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 <div class="gz-sub" data-for-view="day month year"><span class="gz-chip" data-draw="k-margin-prior" data-field="margin_prior_pct" data-row="0" data-source="headline">—</span> a year earlier</div><div class="gz-sub" data-for-view="all" hidden="">All months on file</div>
 </div>
 </div>
-<section class="gz-sec gz-card" id="trend">
+<section class="gz-sec gz-card" id="trend" data-panel="sales">
 <div class="gz-sec-head">
 <div>
 <h2><span data-for-view="day" hidden="">Average sales and purchases per day</span><span data-for-view="month">Sales and purchases by month</span><span data-for-view="year" hidden="">Sales and purchases by year</span><span data-for-view="all" hidden="">Sales and purchases, all time, by year</span></h2>
@@ -341,7 +352,7 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 <div class="gz-chart" data-draw="trend-chart" data-source="trend" id="trend-chart"></div>
 <div class="gz-legend"><span><i style="background-color: #3b82f6"></i>Sales</span><span><i style="background-color: #ef4444"></i>Purchases</span></div>
 </section>
-<div class="gz-grid">
+<div class="gz-grid" data-panel="sales">
 <section class="gz-sec gz-card" id="profit">
 <div class="gz-sec-head">
 <div>
@@ -361,7 +372,7 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 <div class="gz-chart gz-small" data-draw="season-chart" data-source="seasonal" id="season-chart"></div>
 </section>
 </div>
-<section class="gz-sec gz-card" id="forecast">
+<section class="gz-sec gz-card" id="forecast" data-panel="sales">
 <div class="gz-sec-head">
 <div>
 <h2>Forecast 1</h2>
@@ -421,7 +432,7 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 </div>
 </details>
 </section>
-  <section class="gz-sec gz-card" id="forecast-ph">
+  <section class="gz-sec gz-card" id="forecast-ph" data-panel="sales">
     <div class="gz-sec-head">
       <div>
         <h2>Forecast 2 · Philippine market</h2>
@@ -489,7 +500,7 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
     </details>
   </section>
 
-  <section class="gz-sec gz-card" id="stores">
+  <section class="gz-sec gz-card" id="stores" data-panel="sales">
 <div class="gz-sec-head">
 <div>
 <h2>Stores ranked by sales</h2>
@@ -523,7 +534,7 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
     #expenses .gz-ox-sub { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin-top: 2px; }
     @media (max-width: 560px) { #expenses .gz-spark { display: none; } #expenses .gz-table td, #expenses .gz-table th { padding-left: 8px; padding-right: 8px; } }
   </style>
-  <section class="gz-sec gz-card" id="expenses">
+  <section class="gz-sec gz-card" id="expenses" data-panel="expenses" hidden>
     <div class="gz-sec-head">
       <div>
         <p class="gz-kicker">Operating expenses 2026 · Taipan, First Pac and HEVA</p>
@@ -1735,5 +1746,18 @@ dash.draw('ox-branch-rows', (tb) => {
     return tr;
   }));
 });
+</script>
+<script>
+// Page tabs: Sales & purchases / Expenses per branch
+(() => {
+  const show = (t, redraw) => {
+    document.querySelectorAll('[data-panel]').forEach((el) => { el.hidden = el.getAttribute('data-panel') !== t; });
+    document.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.getAttribute('data-tab') === t)));
+    try { history.replaceState(null, '', t === 'expenses' ? '#expenses' : location.pathname + location.search); } catch (e) {}
+    if (redraw) dash.setParams({});
+  };
+  document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { show(b.getAttribute('data-tab'), true); window.scrollTo({top: 0}); }));
+  show(location.hash === '#expenses' ? 'expenses' : 'sales', false);
+})();
 </script>
 </div>
