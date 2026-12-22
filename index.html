@@ -703,6 +703,7 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
       <p class="gz-note" id="ez-note" style="margin-top: 12px; line-height: 1.6"></p>
     </div>
     <div id="fs-tr" hidden>
+      <h3 style="font-size: 17px; margin: 28px 0 10px">Exact numbers</h3>
       <div id="tr-pair" style="margin-bottom: 18px"></div>
       <div class="fs-trio" id="tr-change"></div>
       <div class="gz-wrap"><table class="gz-table" id="tr-table"></table></div>
@@ -2306,7 +2307,7 @@ dash.draw('ox-branch-rows', (tb) => {
       return row;
     }));
     $('ez-note').textContent = 'Better or worse looks only at stock compared with sales, not at profit. Boxes are counted by peso value and rounded, so a year can be better or worse with the same number of boxes. Up or down is against the year before; less than 2% counts as the same.'
-      + (cols.some((c) => c.short) ? ' The year after the short one is compared with the last full year.' : '') + (jump > 0 ? ' This starts in ' + a.yr + ' because the business became much bigger that year.' : '') + ' For exact numbers, press Trend %.';
+      + (cols.some((c) => c.short) ? ' The year after the short one is compared with the last full year.' : '') + (jump > 0 ? ' This starts in ' + a.yr + ' because the business became much bigger that year.' : '') + ' The exact numbers are below.';
   };
   // Sales, cost of sales and inventory in percent, year by year
   const drawTrend = (mine, canFc) => {
@@ -2494,17 +2495,16 @@ dash.draw('ox-branch-rows', (tb) => {
     if (!cos.includes(co)) co = cos[0];
     const mine = all.filter((f) => f.short === co).sort((a, b) => b.year - a.year);
     const canFc = full(mine).length >= 4;
-    const nxt = canFc ? [1, 2, 3, 4, 5].map((i) => mine[0].year + i) : [], isFc = nxt.includes(yr), isAll = yr === 'all' && mine.length > 1, isTr = yr === 'trend' && mine.length > 1, isEz = yr === 'easy' && mine.length > 1;
-    const f = mine.find((x) => x.year === yr) || mine[0]; if (!isAll && !isFc && !isTr && !isEz) yr = f.year;
+    const nxt = canFc ? [1, 2, 3, 4, 5].map((i) => mine[0].year + i) : [], isFc = nxt.includes(yr), isAll = yr === 'all' && mine.length > 1, isTr = yr === 'trend' && mine.length > 1;
+    const f = mine.find((x) => x.year === yr) || mine[0]; if (!isAll && !isFc && !isTr) yr = f.year;
     const cols = f.cols || [String(f.year), String(f.prior)];
     seg($('fs-co'), cos.map((c) => [c, c]), co, (v) => { co = v; fcOwn = null; });
-    seg($('fs-yr'), [...(mine.length > 1 ? [['all', 'All years'], ['easy', 'Simple'], ['trend', 'Trend %']] : []), ...mine.map((x) => [x.year, String(x.year)])], yr, (v) => { yr = v; });
+    seg($('fs-yr'), [...(mine.length > 1 ? [['all', 'All years'], ['trend', 'Trend %']] : []), ...mine.map((x) => [x.year, String(x.year)])], yr, (v) => { yr = v; });
     $('fc-yr-ctl').hidden = !canFc; seg($('fc-yr'), nxt.map((x) => [x, String(x)]), yr, (v) => { yr = v; });
     seg($('fs-st'), ST.filter(([k]) => f[k]), st, (v) => { st = v; });
-    $('fs-one').hidden = isAll || isFc || isTr || isEz; $('fs-ez').hidden = !isEz; $('fs-tr').hidden = !isTr; $('fs-fc').hidden = !isFc; $('fs-all').hidden = !isAll;
+    $('fs-one').hidden = isAll || isFc || isTr; $('fs-ez').hidden = !isTr; $('fs-tr').hidden = !isTr; $('fs-fc').hidden = !isFc; $('fs-all').hidden = !isAll;
     if (isAll) return drawAll(mine);
-    if (isEz) return drawEasy(mine);
-    if (isTr) return drawTrend(mine, canFc);
+    if (isTr) { drawEasy(mine); return drawTrend(mine, canFc); }
     if (isFc) return drawFc(mine);
     $('fs-kicker').textContent = f.company + ' · ' + f.period;
     $('fs-remark').textContent = f.remark || ''; $('fs-remark').hidden = !f.remark;
