@@ -2241,7 +2241,7 @@ dash.draw('ox-branch-rows', (tb) => {
     const tb = el('tbody');
     rows.forEach(([l, v]) => { const t = el('tr', null, /^(Gross profit|Net income|Total)/.test(l) && !/margin/.test(l) ? 'fs-t' : ''); t.append(el('td', l), ...v.map((x) => el('td', typeof x === 'string' ? x : mil(x)))); tb.append(t); });
     $('fs-alltable').replaceChildren(th, tb);
-    $('fs-allnote').textContent = (ys.some((y) => /\*/.test(y)) ? '* 2020 covers only 5 months (October 2019 to February 2020), because the fiscal year-end moved from September to February. ' : '') + 'Each year is taken from its own audited report. Click a year above to see its full statements.' + (fs.some((f) => f.year === 2019 && f.short === 'First Pac') ? ' 2019 net income was later restated; open 2019 to see the details.' : '');
+    $('fs-allnote').textContent = (ys.some((y) => /\*/.test(y)) ? '* 2020 covers only 5 months (October 2019 to February 2020), because the fiscal year-end moved from September to February. ' : '') + 'Each year is taken from its own audited report. Click a year above to see its full statements.' + (fs.some((f) => f.year === 2019 && f.short === 'Pacific Inc') ? ' 2019 net income was later restated; open 2019 to see the details.' : fs.some((f) => f.year === 2020 && f.short === 'Pan Inc') ? ' 2020 was later restated; open 2020 to see the details.' : '');
   };
   // 5-year forecast, worked out here from the unlocked statements
   // Philippine economy by calendar year: [real GDP growth %, inflation %]. Past: PSA. 2026 to 2028: World Bank (2 Dec 2026) and BSP (17 Dec 2026). After 2028: growth held at the 2028 level, inflation at the BSP 3% target.
@@ -2254,7 +2254,7 @@ dash.draw('ox-branch-rows', (tb) => {
   };
   const fcBasis = (mine) => {
     const fs = full(mine), v = (k, l) => fs.map((f) => (find(f, k, l) || [])[3]);
-    const rev = v('inc', 'Revenue'), gp = v('inc', 'Gross profit'), ox = v('inc', 'Operating expenses'), n = fs.length - 1;
+    const rev = v('inc', 'Revenue'), gp = v('inc', 'Gross profit'), bc = fs.some((f) => find(f, 'inc', 'Total operating expenses and borrowing cost')), ox = v('inc', bc ? 'Total operating expenses and borrowing cost' : 'Operating expenses'), n = fs.length - 1; // some reports list borrowing cost separately
     const ch = (a) => a.slice(1).map((x, i) => x / a[i] - 1), mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
     const dr = ch(rev), dx = ch(ox), mr = mean(dr), mx = mean(dx);
     const slope = Math.min(1, Math.max(0, dr.reduce((a, x, i) => a + (x - mr) * (dx[i] - mx), 0) / dr.reduce((a, x) => a + (x - mr) ** 2, 0)));
@@ -2264,7 +2264,7 @@ dash.draw('ox-branch-rows', (tb) => {
       const k = Math.max(-.9, Math.min(.9, s ? x.reduce((z, v, i) => z + (v - p) * (y[i] - q), 0) / s : 0)); return {k, mid: (q - k * p) / (1 - k)};
     };
     const mg = rev.map((x, i) => gp[i] / x), fg = follow(dr), fm = follow(mg);
-    return {fs, n, rev, gp, ox, slope, swing: mean(dr.map(Math.abs)), last: dr[n - 1], ni: v('inc', 'Net income / (loss) for the period'), eq: v('bal', 'Total equity'),
+    return {fs, n, rev, gp, ox, bc, slope, swing: mean(dr.map(Math.abs)), last: dr[n - 1], ni: v('inc', 'Net income / (loss) for the period'), eq: v('bal', 'Total equity'),
       news: (() => { const end = 1 + Math.max(0, MON.findIndex((m) => fs[n].period.includes(m))), avg = mean(fs.slice(1).map((f) => econ(f.year, end))); return [1, 2, 3, 4, 5].map((i) => econ(fs[n].year + i, end) - avg); })(),
       kg: fg.k, km: fm.k, dr,
       base: {g: +(fg.mid * 100).toFixed(1), m: +(fm.mid * 100).toFixed(1), e: Math.round(slope * 100)}};
@@ -2289,7 +2289,7 @@ dash.draw('ox-branch-rows', (tb) => {
     bars($('fc-charts'), 'Revenue (₱ millions)', ys, [...B.rev, ...R.map((x) => x.rev)], from);
     bars($('fc-charts'), 'Net income / (loss) (₱ millions)', ys, [...B.ni, ...R.map((x) => x.ni)], from);
     const op0 = B.gp[B.n] - B.ox[B.n];
-    const rows = [['Revenue', B.rev[B.n], 'rev'], ['Gross profit', B.gp[B.n], 'gp'], ['Operating expenses', B.ox[B.n], 'ox'], ['Profit / (loss) from operation', op0, 'op'], ['Net income / (loss)', B.ni[B.n], 'ni'], ['Total equity', B.eq[B.n], 'eq']];
+    const rows = [['Revenue', B.rev[B.n], 'rev'], ['Gross profit', B.gp[B.n], 'gp'], ['Operating expenses' + (B.bc ? ' and borrowing cost' : ''), B.ox[B.n], 'ox'], ['Profit / (loss) from operation', op0, 'op'], ['Net income / (loss)', B.ni[B.n], 'ni'], ['Total equity', B.eq[B.n], 'eq']];
     const th = el('thead'), tr = el('tr'); ['₱ millions', last.year + ' actual', ...R.map((x) => String(x.year))].forEach((h) => { const x = el('th', h); x.scope = 'col'; tr.append(x); }); th.append(tr);
     const tb = el('tbody'); rows.forEach(([l, a, k]) => { const x = el('tr', null, /^(Net|Total)/.test(l) ? 'fs-t' : ''); x.append(el('td', l), el('td', mil(a)), ...R.map((o) => el('td', mil(o[k])))); tb.append(x); });
     [['Sales change', B.last * 100, 'g', pct], ['  from your ' + B.fs.length + '-year pattern', null, 'pat', pct], ['  from the news and outlook', null, 'nw', pct], ['Gross margin', B.gp[B.n] / B.rev[B.n] * 100, 'm', (x) => x.toFixed(1) + '%']].forEach(([l, a, k, f]) => { const x = el('tr'); if (a == null) x.className = 'fs-i'; x.append(el('td', l.trim()), el('td', a == null ? '' : f(a)), ...R.map((o) => el('td', f(o[k])))); tb.append(x); });
@@ -2357,7 +2357,9 @@ dash.draw('ox-branch-rows', (tb) => {
     $('fs-table').replaceChildren(thead, tb);
     $('fs-note').textContent = 'Copied from the audited financial statements filed with the BIR and SEC. Auditor: ' + f.auditor + '. Amounts in brackets are negative. Totals can differ by a few pesos because of rounding in the filing.';
   };
-  window.ideskFS = (list) => { all = list; const b = $('tab-birfs'); b.hidden = !all.length; draw(); if (!all.length && location.hash === '#bir-fs') document.querySelector('[data-tab="sales"]').click(); };
+  // Names shown for each company, whatever short name its locked block carries
+  const NAMES = [[/^First Pacific/i, 'Pacific Inc'], [/^Tai-?pan/i, 'Pan Inc']];
+  window.ideskFS = (list) => { all = list.map((f) => ({...f, short: (NAMES.find(([re]) => re.test(f.company)) || [0, f.short])[1]})); const b = $('tab-birfs'); b.hidden = !all.length; draw(); if (!all.length && location.hash === '#bir-fs') document.querySelector('[data-tab="sales"]').click(); };
 })();
 </script>
 <script>
