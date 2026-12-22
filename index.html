@@ -638,10 +638,7 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
     #birfs .fs-remark { background-color: #fff7e6; border: 1px solid #f3d9a4; border-radius: 12px; padding: 10px 14px; font-size: 14px; line-height: 1.5; margin: 0 0 14px; }
     #fc-charts, #fs-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; margin-bottom: 18px; }
     #birfs .fs-area i.fs-fc { opacity: .45; }
-    #birfs .fc-card { font: inherit; color: inherit; text-align: left; border: 2px solid transparent; cursor: pointer; }
-    #birfs .fc-card[aria-pressed="true"] { border-color: var(--gz-c0); background-color: color-mix(in srgb, var(--gz-c0) 7%, #fff); }
     #birfs .fc-own { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin: 14px 0 16px; }
-    #birfs .fc-own p { flex: 1 1 100%; }
     #birfs .fc-own label { display: flex; align-items: center; gap: 8px; font-size: 13px; }
     #birfs .fc-own input { font: inherit; font-size: 16px; width: 88px; box-sizing: border-box; padding: 7px 10px; border: 1px solid #9ca3af; border-radius: 10px; }
     #birfs .fs-chart { border: 1px solid var(--color-border-line); border-radius: 16px; padding: 16px; min-width: 0; overflow-x: auto; }
@@ -673,18 +670,19 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
       <p class="gz-note" id="fs-allnote" style="margin-top: 12px"></p>
     </div>
     <div id="fs-fc" hidden>
-      <div class="gz-fc-cards" id="fc-cards"></div>
+      <div class="gz-fc-cards" id="fc-cards" style="margin-bottom: 16px"></div>
+      <p class="fs-remark" id="fc-warn" hidden></p>
+      <div id="fc-charts"></div>
+      <p class="gz-note" style="margin: -8px 0 14px">Solid bars are actual, lighter bars are forecast.</p>
+      <div class="gz-wrap"><table class="gz-table" id="fc-table"></table></div>
+      <details class="gz-foot" style="margin-top: 16px"><summary>Try your own numbers</summary>
       <div class="fc-own">
-        <p class="gz-note">Showing: <b id="fc-name"></b>. Click a case, or type your own numbers:</p>
         <label for="fc-g">Sales change heading to (% a year)<input id="fc-g" type="number" step="0.5" min="-60" max="60"></label>
         <label for="fc-m">Gross margin heading to (%)<input id="fc-m" type="number" step="0.1" min="0" max="60"></label>
         <label for="fc-e">Part of expenses that moves with sales (%)<input id="fc-e" type="number" step="5" min="0" max="100"></label>
         <button type="button" class="gz-link" id="fc-reset" hidden>Reset</button>
       </div>
-      <p class="fs-remark" id="fc-warn" hidden></p>
-      <div id="fc-charts"></div>
-      <p class="gz-note" style="margin: -8px 0 14px">Solid bars are actual, lighter bars are forecast.</p>
-      <div class="gz-wrap"><table class="gz-table" id="fc-table"></table></div>
+      </details>
       <h3 style="font-size: 14px; margin: 18px 0 6px">How this forecast works</h3>
       <ul class="gz-note" id="fc-how" style="padding-left: 18px; line-height: 1.6"></ul>
     </div>
@@ -2246,7 +2244,7 @@ dash.draw('ox-branch-rows', (tb) => {
     $('fs-allnote').textContent = (ys.some((y) => /\*/.test(y)) ? '* 2020 covers only 5 months (October 2019 to February 2020), because the fiscal year-end moved from September to February. ' : '') + 'Each year is taken from its own audited report. Click a year above to see its full statements.' + (fs.some((f) => f.year === 2019 && f.short === 'First Pac') ? ' 2019 net income was later restated; open 2019 to see the details.' : '');
   };
   // 5-year forecast, worked out here from the unlocked statements
-  let fcCase = 1, fcOwn = null;
+  let fcOwn = null;
   const full = (mine) => { // full years in a row, oldest first
     const out = []; for (const f of mine) { if (/^5-month/.test(f.period) || (out.length && out[0].year !== f.year + 1)) break; out.unshift(f); } return out.slice(-6);
   };
@@ -2256,10 +2254,9 @@ dash.draw('ox-branch-rows', (tb) => {
     const ch = (a) => a.slice(1).map((x, i) => x / a[i] - 1), mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
     const dr = ch(rev), dx = ch(ox), mr = mean(dr), mx = mean(dx);
     const slope = Math.min(1, Math.max(0, dr.reduce((a, x, i) => a + (x - mr) * (dx[i] - mx), 0) / dr.reduce((a, x) => a + (x - mr) ** 2, 0)));
-    const g = [Math.pow(rev[n] / rev[0], 1 / n) - 1, 0, dr[n - 1]].sort((a, b) => a - b), m3 = rev.map((x, i) => gp[i] / x).slice(-3);
-    const m = [Math.min(...m3), mean(m3), Math.max(...m3)];
-    return {fs, n, rev, gp, ox, slope, swing: mean(dr.map(Math.abs)), avg: Math.pow(rev[n] / rev[0], 1 / n) - 1, last: dr[n - 1], ni: v('inc', 'Net income / (loss) for the period'), eq: v('bal', 'Total equity'),
-      cases: g.map((x, i) => ({g: +(x * 100).toFixed(1), m: +(m[i] * 100).toFixed(1), e: Math.round(slope * 100)}))};
+    const m3 = rev.map((x, i) => gp[i] / x).slice(-3);
+    return {fs, n, rev, gp, ox, slope, swing: mean(dr.map(Math.abs)), last: dr[n - 1], ni: v('inc', 'Net income / (loss) for the period'), eq: v('bal', 'Total equity'),
+      base: {g: 0, m: +(mean(m3) * 100).toFixed(1), e: Math.round(slope * 100)}};
   };
   const fcRun = (B, c) => {
     // each year closes half of the gap between the latest actual level and the level the case is heading to
@@ -2267,19 +2264,15 @@ dash.draw('ox-branch-rows', (tb) => {
     for (let i = 1; i <= 5; i++) { const k = Math.pow(.5, i), g = c.g + (g0 - c.g) * k, m = c.m + (m0 - c.m) * k; rev *= 1 + g / 100; ox *= 1 + g * c.e / 1e4; const gp = rev * m / 100, op = gp - ox, ni = op * .75; eq += ni; out.push({year: B.fs[B.n].year + i, g, m, rev, gp, ox, op, ni, eq}); }
     return out;
   };
-  const NAMES = ['Low case', 'Middle case', 'High case'];
   const pct = (x) => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toFixed(1) + '%';
   const drawFc = (mine) => {
-    const B = fcBasis(mine), last = B.fs[B.n], c = fcOwn || B.cases[fcCase], R = fcRun(B, c), end = R[4].year;
+    const B = fcBasis(mine), last = B.fs[B.n], c = fcOwn || B.base, R = fcRun(B, c), end = R[4].year;
     $('fs-kicker').textContent = last.company + ' · forecast for fiscal years ' + R[0].year + ' to ' + end;
-    $('fc-cards').replaceChildren(...B.cases.map((k, i) => {
-      const o = fcRun(B, k)[4], b = el('button', null, 'gz-fc-card fc-card'); b.type = 'button'; b.setAttribute('aria-pressed', String(!fcOwn && i === fcCase));
-      b.append(el('h3', NAMES[i]), el('div', (k.g ? 'Sales change heads to ' + pct(k.g) + ' a year' : 'Sales growth slowly levels off') + ' · gross margin heads to ' + k.m.toFixed(1) + '%', 'gz-sub'));
-      [['Revenue in ' + end, o.rev], ['Net income / (loss) in ' + end, o.ni], ['Total equity in ' + end, o.eq]].forEach(([l, v]) => { const x = el('div', null, 'gz-fc-row'), y = el('b', (v < 0 ? '−₱' : '₱') + mil(Math.abs(v)) + 'M'); if (v < 0) y.style.color = 'var(--color-bad)'; x.append(el('span', l), y); b.append(x); });
-      b.addEventListener('click', () => { fcCase = i; fcOwn = null; draw(); }); return b;
+    $('fc-cards').replaceChildren(...[['Revenue in ' + end, 'rev', B.rev[B.n]], ['Net income / (loss) in ' + end, 'ni', B.ni[B.n]], ['Total equity in ' + end, 'eq', B.eq[B.n]]].map(([l, k, a]) => {
+      const x = el('div', null, 'gz-fc-card'), v = R[4][k], s = (z) => (z < 0 ? '−₱' : '₱') + mil(Math.abs(z)) + 'M', y = el('div', s(v), 'gz-big'); if (v < 0) y.style.color = 'var(--color-bad)';
+      x.append(el('h3', l), y, el('div', 'from ' + s(a) + ' in ' + last.year, 'gz-sub')); return x;
     }));
     [['fc-g', c.g], ['fc-m', c.m], ['fc-e', c.e]].forEach(([id, v]) => { if (document.activeElement !== $(id)) $(id).value = v; });
-    $('fc-name').textContent = fcOwn ? 'your own numbers' : NAMES[fcCase].toLowerCase();
     $('fc-reset').hidden = !fcOwn;
     const ys = [...B.fs.map((f) => String(f.year)), ...R.map((x) => String(x.year))], from = B.n + 1;
     $('fc-charts').replaceChildren();
@@ -2296,12 +2289,12 @@ dash.draw('ox-branch-rows', (tb) => {
     $('fc-warn').hidden = !neg; if (neg) $('fc-warn').textContent = 'With these numbers, losses use up all of the company’s equity by ' + neg.year + ' unless new capital comes in.';
     $('fc-how').replaceChildren(...[
       'Based on the ' + B.fs.length + ' full-year audited reports from ' + B.fs[0].year + ' to ' + last.year + '. Short or older years are left out because they are not comparable.',
-      'Sales: every case starts from the latest year’s change (' + pct(B.last * 100) + '). The low, middle and high cases then head toward ' + B.cases.map((k) => k.g ? pct(k.g) : 'no change').join(', ') + '. These come from the average yearly change since ' + B.fs[0].year + ', no change, and the latest year’s change.',
+      'Sales: growth starts from the latest year’s change (' + pct(B.last * 100) + ') and slowly levels off, because past sales show no steady direction up or down.',
       'Each year closes half of the remaining gap, so the biggest shifts come first. No random ups and downs are added.',
-      'Gross margin: starts from the latest year and heads toward the lowest, average or highest of the last 3 years.',
+      'Gross margin: starts from the latest year and heads toward the average of the last 3 years.',
       'Operating expenses: in your past reports, a 10% change in sales came with about a ' + (B.slope * 10).toFixed(0) + '% change in expenses, so expenses follow sales at that rate.',
       'Net income: 25% regular income tax on profits, and the same rate as a tax benefit on losses, as in your reports. If the company keeps losing money, that benefit may not be usable, so real losses could be larger. Minimum tax, casualty losses, new loans, new branches and new capital are not included.',
-      'Your sales have moved by about ' + (B.swing * 100).toFixed(0) + '% a year on average, up or down. Treat this as a range for planning, not a promise. The further out the year, the less certain it is.'
+      'Your sales have moved by about ' + (B.swing * 100).toFixed(0) + '% a year on average, up or down. Actual results can land well above or below this forecast, and the further out the year, the less certain it is.'
     ].map((x) => el('li', x)));
   };
   ['fc-g', 'fc-m', 'fc-e'].forEach((id) => $(id).addEventListener('input', () => {
