@@ -652,7 +652,8 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
     .ez-card h3 { font-size: 15px; margin: 0 0 8px; } .ez-card p { font-size: 16px; line-height: 1.5; margin: 0 0 12px; }
     .ez-bar { display: grid; grid-template-columns: 44px 1fr; gap: 10px; align-items: center; font-size: 14px; margin-top: 8px; }
     .ez-bar div { display: flex; align-items: center; gap: 8px; min-width: 0; } .ez-bar i { height: 22px; border-radius: 4px; flex: none; } .ez-bar b { white-space: nowrap; }
-    .ez-yr { display: grid; grid-template-columns: 56px 190px 190px minmax(200px, 1fr) 110px; gap: 6px 14px; align-items: center; padding: 14px 4px; border-top: 1px solid var(--color-border-line); font-size: 15px; }
+    .ez-yr { display: grid; grid-template-columns: 56px 250px 235px minmax(200px, 1fr) 90px; gap: 6px 14px; align-items: center; padding: 14px 4px; border-top: 1px solid var(--color-border-line); font-size: 15px; }
+    .ez-yr span b { white-space: nowrap; } .ez-yr small { color: var(--color-fg-muted); font-size: 13px; }
     .ez-yr > b:first-child { font-size: 17px; } .ez-boxes { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; } .ez-boxes i { width: 16px; height: 16px; border-radius: 3px; background-color: #f08c3a; } .ez-boxes span { font-size: 13px; color: var(--color-fg-muted); margin-left: 4px; }
     @media (max-width: 900px) { .ez-yr { grid-template-columns: 1fr 1fr; } .ez-yr > b:first-child { grid-column: 1; } .ez-yr .ez-v { grid-column: 2; grid-row: 1; text-align: right; } .ez-yr .ez-boxes { grid-column: 1 / -1; } #ez-head { font-size: 20px; } }
     #birfs .fs-pair i.pv-s { left: 8%; right: 51%; } #birfs .fs-pair i.pv-v { left: 51%; right: 8%; background-color: var(--gz-pv, #f08c3a); }
@@ -2297,16 +2298,20 @@ dash.draw('ox-branch-rows', (tb) => {
       card('What is left from each ₱100 sale', 'In ' + z.yr + ', ' + h(z.pc) + ' paid for the goods. ' + h(left) + ' was left for salaries, rent, other bills and profit. In ' + a.yr + ' it was ' + h(100 - a.pc) + '.', [[a.yr, 100 - a.pc], [z.yr, left]], '#12a150'));
     let was = null;
     $('ez-years').replaceChildren(...cols.map((c) => {
-      const row = el('div', null, 'ez-yr'), say = (n, p) => p == null ? n + ': –' : [n + ' went down ▼', n + ' stayed the same', n + ' went up ▲'][dir(p) + 1], n = c.pv == null ? 0 : Math.round(c.pv / 10);
+      const row = el('div', null, 'ez-yr'), say = (n, p, vs) => {
+        const o = el('span'); if (p == null) { o.textContent = n + ': –'; return o; }
+        const k = dir(p), m = Math.abs(p).toFixed(1) + '%';
+        o.append(n + [' went down ', ' almost the same ', ' went up '][k + 1], el('b', k ? (k > 0 ? '▲ ' : '▼ ') + m : (+p.toFixed(1) === 0 ? '' : p > 0 ? '+' : '−') + m)); if (vs) o.append(el('small', ' vs ' + vs)); return o;
+      }, n = c.pv == null ? 0 : Math.round(c.pv / 10);
       const sale = c.short ? null : c.ds != null ? c.ds : was ? (c.s / was.s - 1) * 100 : null, box = el('div', null, 'ez-boxes');
       if (c.short) box.append(el('span', 'Only 5 months, so we skip this one'));
       else { for (let i = 0; i < n; i++) box.append(el('i')); box.append(el('span', n + (n === 1 ? ' box' : ' boxes'))); }
       const d = c.short || !was ? null : c.pv - was.pv;
-      row.append(el('b', String(c.yr)), el('span', c.short ? 'Short year' : say('Sales', sale)), el('span', say('Stock', c.dv)), box, el('b', d == null ? (c.short ? '' : 'Start') : Math.abs(d) < 1 ? '😐 Same' : d < 0 ? '😊 Better' : '😟 Worse', 'ez-v'));
+      row.append(el('b', String(c.yr)), c.short ? el('span', 'Short year') : say('Sales', sale, c.ds == null && was ? was.yr : 0), say('Stock', c.dv), box, el('b', d == null ? (c.short ? '' : 'Start') : Math.abs(d) < 1 ? '😐 Same' : d < 0 ? '😊 Better' : '😟 Worse', 'ez-v'));
       if (!c.short) was = c;
       return row;
     }));
-    $('ez-note').textContent = 'Better or worse looks only at stock compared with sales, not at profit. Boxes are counted by peso value and rounded, so a year can be better or worse with the same number of boxes. Up or down is against the year before; less than 2% counts as the same.'
+    $('ez-note').textContent = 'Better or worse looks only at stock compared with sales, not at profit. Boxes are counted by peso value and rounded, so a year can be better or worse with the same number of boxes. Up or down is against the year before; less than 2% counts as almost the same.'
       + (cols.some((c) => c.short) ? ' The year after the short one is compared with the last full year.' : '') + (jump > 0 ? ' This starts in ' + a.yr + ' because the business became much bigger that year.' : '') + ' The exact numbers are below.';
   };
   // Sales, cost of sales and inventory in percent, year by year
