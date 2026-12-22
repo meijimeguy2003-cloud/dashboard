@@ -676,9 +676,9 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
       <div class="gz-fc-cards" id="fc-cards"></div>
       <div class="fc-own">
         <p class="gz-note">Showing: <b id="fc-name"></b>. Click a case, or type your own numbers:</p>
-        <label for="fc-g">Sales change per year (%)<input id="fc-g" type="number" step="0.5" min="-60" max="60"></label>
-        <label for="fc-m">Gross margin (%)<input id="fc-m" type="number" step="0.1" min="0" max="60"></label>
-        <label for="fc-e">Expenses change per year (%)<input id="fc-e" type="number" step="0.5" min="-60" max="60"></label>
+        <label for="fc-g">Sales change heading to (% a year)<input id="fc-g" type="number" step="0.5" min="-60" max="60"></label>
+        <label for="fc-m">Gross margin heading to (%)<input id="fc-m" type="number" step="0.1" min="0" max="60"></label>
+        <label for="fc-e">Part of expenses that moves with sales (%)<input id="fc-e" type="number" step="5" min="0" max="100"></label>
         <button type="button" class="gz-link" id="fc-reset" hidden>Reset</button>
       </div>
       <p class="fs-remark" id="fc-warn" hidden></p>
@@ -2259,11 +2259,12 @@ dash.draw('ox-branch-rows', (tb) => {
     const g = [Math.pow(rev[n] / rev[0], 1 / n) - 1, 0, dr[n - 1]].sort((a, b) => a - b), m3 = rev.map((x, i) => gp[i] / x).slice(-3);
     const m = [Math.min(...m3), mean(m3), Math.max(...m3)];
     return {fs, n, rev, gp, ox, slope, swing: mean(dr.map(Math.abs)), avg: Math.pow(rev[n] / rev[0], 1 / n) - 1, last: dr[n - 1], ni: v('inc', 'Net income / (loss) for the period'), eq: v('bal', 'Total equity'),
-      cases: g.map((x, i) => ({g: +(x * 100).toFixed(1), m: +(m[i] * 100).toFixed(1), e: +(x * slope * 100).toFixed(1)}))};
+      cases: g.map((x, i) => ({g: +(x * 100).toFixed(1), m: +(m[i] * 100).toFixed(1), e: Math.round(slope * 100)}))};
   };
   const fcRun = (B, c) => {
-    let rev = B.rev[B.n], ox = B.ox[B.n], eq = B.eq[B.n]; const out = [];
-    for (let i = 1; i <= 5; i++) { rev *= 1 + c.g / 100; ox *= 1 + c.e / 100; const gp = rev * c.m / 100, op = gp - ox, ni = op * .75; eq += ni; out.push({year: B.fs[B.n].year + i, rev, gp, ox, op, ni, eq}); }
+    // each year closes half of the gap between the latest actual level and the level the case is heading to
+    let rev = B.rev[B.n], ox = B.ox[B.n], eq = B.eq[B.n]; const out = [], m0 = B.gp[B.n] / rev * 100, g0 = B.last * 100;
+    for (let i = 1; i <= 5; i++) { const k = Math.pow(.5, i), g = c.g + (g0 - c.g) * k, m = c.m + (m0 - c.m) * k; rev *= 1 + g / 100; ox *= 1 + g * c.e / 1e4; const gp = rev * m / 100, op = gp - ox, ni = op * .75; eq += ni; out.push({year: B.fs[B.n].year + i, g, m, rev, gp, ox, op, ni, eq}); }
     return out;
   };
   const NAMES = ['Low case', 'Middle case', 'High case'];
@@ -2273,7 +2274,7 @@ dash.draw('ox-branch-rows', (tb) => {
     $('fs-kicker').textContent = last.company + ' · forecast for fiscal years ' + R[0].year + ' to ' + end;
     $('fc-cards').replaceChildren(...B.cases.map((k, i) => {
       const o = fcRun(B, k)[4], b = el('button', null, 'gz-fc-card fc-card'); b.type = 'button'; b.setAttribute('aria-pressed', String(!fcOwn && i === fcCase));
-      b.append(el('h3', NAMES[i]), el('div', 'Sales ' + (k.g ? pct(k.g) + ' a year' : 'stay the same') + ' · gross margin ' + k.m.toFixed(1) + '%', 'gz-sub'));
+      b.append(el('h3', NAMES[i]), el('div', (k.g ? 'Sales change heads to ' + pct(k.g) + ' a year' : 'Sales growth slowly levels off') + ' · gross margin heads to ' + k.m.toFixed(1) + '%', 'gz-sub'));
       [['Revenue in ' + end, o.rev], ['Net income / (loss) in ' + end, o.ni], ['Total equity in ' + end, o.eq]].forEach(([l, v]) => { const x = el('div', null, 'gz-fc-row'), y = el('b', (v < 0 ? '−₱' : '₱') + mil(Math.abs(v)) + 'M'); if (v < 0) y.style.color = 'var(--color-bad)'; x.append(el('span', l), y); b.append(x); });
       b.addEventListener('click', () => { fcCase = i; fcOwn = null; draw(); }); return b;
     }));
@@ -2288,21 +2289,23 @@ dash.draw('ox-branch-rows', (tb) => {
     const rows = [['Revenue', B.rev[B.n], 'rev'], ['Gross profit', B.gp[B.n], 'gp'], ['Operating expenses', B.ox[B.n], 'ox'], ['Profit / (loss) from operation', op0, 'op'], ['Net income / (loss)', B.ni[B.n], 'ni'], ['Total equity', B.eq[B.n], 'eq']];
     const th = el('thead'), tr = el('tr'); ['₱ millions', last.year + ' actual', ...R.map((x) => String(x.year))].forEach((h) => { const x = el('th', h); x.scope = 'col'; tr.append(x); }); th.append(tr);
     const tb = el('tbody'); rows.forEach(([l, a, k]) => { const x = el('tr', null, /^(Net|Total)/.test(l) ? 'fs-t' : ''); x.append(el('td', l), el('td', mil(a)), ...R.map((o) => el('td', mil(o[k])))); tb.append(x); });
+    [['Sales change', B.last * 100, 'g', pct], ['Gross margin', B.gp[B.n] / B.rev[B.n] * 100, 'm', (x) => x.toFixed(1) + '%']].forEach(([l, a, k, f]) => { const x = el('tr'); x.append(el('td', l), el('td', f(a)), ...R.map((o) => el('td', f(o[k])))); tb.append(x); });
     const be = el('tr'); be.append(el('td', 'Gross margin needed to break even'), el('td', (B.ox[B.n] / B.rev[B.n] * 100).toFixed(1) + '%'), ...R.map((o) => el('td', (o.ox / o.rev * 100).toFixed(1) + '%'))); tb.append(be);
     $('fc-table').replaceChildren(th, tb);
     const neg = R.find((x) => x.eq < 0);
     $('fc-warn').hidden = !neg; if (neg) $('fc-warn').textContent = 'With these numbers, losses use up all of the company’s equity by ' + neg.year + ' unless new capital comes in.';
     $('fc-how').replaceChildren(...[
       'Based on the ' + B.fs.length + ' full-year audited reports from ' + B.fs[0].year + ' to ' + last.year + '. Short or older years are left out because they are not comparable.',
-      'Sales: the three cases use the average yearly change since ' + B.fs[0].year + ' (' + pct(B.avg * 100) + '), no change, and the latest year’s change (' + pct(B.last * 100) + '), from lowest to highest.',
-      'Gross margin: the lowest, average and highest of the last 3 years.',
+      'Sales: every case starts from the latest year’s change (' + pct(B.last * 100) + '). The low, middle and high cases then head toward ' + B.cases.map((k) => k.g ? pct(k.g) : 'no change').join(', ') + '. These come from the average yearly change since ' + B.fs[0].year + ', no change, and the latest year’s change.',
+      'Each year closes half of the remaining gap, so the biggest shifts come first. No random ups and downs are added.',
+      'Gross margin: starts from the latest year and heads toward the lowest, average or highest of the last 3 years.',
       'Operating expenses: in your past reports, a 10% change in sales came with about a ' + (B.slope * 10).toFixed(0) + '% change in expenses, so expenses follow sales at that rate.',
       'Net income: 25% regular income tax on profits, and the same rate as a tax benefit on losses, as in your reports. If the company keeps losing money, that benefit may not be usable, so real losses could be larger. Minimum tax, casualty losses, new loans, new branches and new capital are not included.',
       'Your sales have moved by about ' + (B.swing * 100).toFixed(0) + '% a year on average, up or down. Treat this as a range for planning, not a promise. The further out the year, the less certain it is.'
     ].map((x) => el('li', x)));
   };
   ['fc-g', 'fc-m', 'fc-e'].forEach((id) => $(id).addEventListener('input', () => {
-    const v = ['fc-g', 'fc-m', 'fc-e'].map((i) => parseFloat($(i).value)); if (v.some((x) => !isFinite(x) || Math.abs(x) > 60)) return;
+    const v = ['fc-g', 'fc-m', 'fc-e'].map((i) => parseFloat($(i).value)); if (v.some((x, i) => !isFinite(x) || Math.abs(x) > (i === 2 ? 100 : 60))) return;
     fcOwn = {g: v[0], m: v[1], e: v[2]}; draw();
   }));
   $('fc-reset').addEventListener('click', () => { fcOwn = null; draw(); });
