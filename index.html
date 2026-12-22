@@ -72,7 +72,14 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
     const p = Array.isArray(rows) ? {monthly: rows} : rows;
     sources.monthly = {status: 'ok', data: p.monthly || []};
     const ox = p.opex || {cols: [], rows: []};
-    sources.opex = {status: 'ok', data: ox.rows.map((r) => Object.fromEntries(ox.cols.map((c, i) => [c, r[i]])))};
+    // Names shown for each company; the locked workbook rows still carry the old ones
+    const CO = {'Taipan': 'Pan Inc', 'First Pac': 'Pacific Inc'};
+    sources.opex = {status: 'ok', data: ox.rows.map((r) => {
+      const o = Object.fromEntries(ox.cols.map((c, i) => [c, r[i]]));
+      o.company = CO[o.company] || o.company;
+      o.branch = String(o.branch).replace(/^(Corporate )(Taipan|First Pac)$/, (_, a, b) => a + CO[b]);
+      return o;
+    })};
     ready = true;
     document.getElementById('lock').hidden = true;
     document.getElementById('dash-root').hidden = false;
@@ -554,7 +561,7 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
   <section class="gz-sec gz-card" id="expenses" data-panel="expenses" hidden>
     <div class="gz-sec-head">
       <div>
-        <p class="gz-kicker">Operating expenses 2026 · Taipan, First Pac and HEVA</p>
+        <p class="gz-kicker">Operating expenses 2026 · Pan Inc, Pacific Inc and HEVA</p>
         <h2>Expenses per branch</h2>
       </div>
     </div>
@@ -562,8 +569,8 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
       <div class="gz-ctl">
         <div class="gz-seg" role="group" aria-label="Company">
           <button type="button" data-oxco="" aria-pressed="true">All companies</button>
-          <button type="button" data-oxco="Taipan" aria-pressed="false">Taipan</button>
-          <button type="button" data-oxco="First Pac" aria-pressed="false">First Pac</button>
+          <button type="button" data-oxco="Pan Inc" aria-pressed="false">Pan Inc</button>
+          <button type="button" data-oxco="Pacific Inc" aria-pressed="false">Pacific Inc</button>
           <button type="button" data-oxco="HEVA" aria-pressed="false">HEVA</button>
         </div>
       </div>
@@ -745,7 +752,7 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
       <ul class="gz-note" style="line-height: 1.7; padding-left: 18px">
         <li>Sales and purchases: “Your own trend” repeats each month of the year before, adjusted by half of the store’s own growth over the past year (Forecast 1 on the first tab). “Philippine market” grows it by what similar Visayas chains report: +0.2% for the rest of 2026 and +0.6% in 2027 (Forecast 2). The sales reports end in April 2026, so May 2026 onward is forecast.</li>
         <li>Expenses: January to October 2026 are actual. November 2026 is not fully booked yet, so it is forecast along with everything after it. Each expense account repeats the same month of 2026, so January permits and taxes come back in January. Months not seen yet, and accounts that only started during 2026 such as depreciation, use that account’s 2026 monthly average. No price or rate increases are added.</li>
-        <li>Profit after expenses is sales minus purchases minus expenses. Head offices (Corporate Taipan, First Pac, HEVA, HVG Office and Quiapo Office) only have expenses, so they lower the total.</li>
+        <li>Profit after expenses is sales minus purchases minus expenses. Head offices (Corporate Pan Inc, Pacific Inc, HEVA, HVG Office and Quiapo Office) only have expenses, so they lower the total.</li>
         <li>A store needs at least 13 months of sales up to April 2026 for a sales forecast. Stores without that show only their expenses, which still count in the total. A month missing from a store’s reports is filled with its average of the last 12 reported months.</li>
         <li>Not known to the forecast: a December 13th-month payout if it is booked all at once, new stores, closures, power rate changes or price increases.</li>
       </ul>
@@ -758,7 +765,7 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 <li>Every figure comes from monthly sales and purchases reports. Each month is compared with the same month a year earlier.</li>
 <li>Sales include outright and concession sales. Purchases are outright purchases. Gross profit is sales minus purchases, so it moves with buying timing and is not a margin on cost of goods sold.</li>
 <li>Totals add up every store.</li>
-<li>Expenses per branch come from the OPEX summary workbook (Jan–Nov 2026) for Taipan Development, First Pacific Fortune and HEVA Management (old and new books together). Amounts are net, so a few lines are negative where recoveries exceeded costs.</li>
+<li>Expenses per branch come from the OPEX summary workbook (Jan–Nov 2026) for Pan Inc (Taipan Development), Pacific Inc (First Pacific Fortune) and HEVA Management (old and new books together). Amounts are net, so a few lines are negative where recoveries exceeded costs.</li>
 </ul>
 </details>
 </div>
