@@ -646,6 +646,15 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
     #fs-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; margin-bottom: 18px; }
     #birfs .fs-trio { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; margin-bottom: 18px; }
     #birfs .fs-trio .fs-bars { min-width: 430px; } #tr-table td, #tr-table th { padding-left: 7px; padding-right: 7px; font-size: 13px; }
+    #ez-head { font-size: 24px; line-height: 1.3; font-weight: 700; margin: 4px 0 16px; }
+    .ez-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 14px; }
+    .ez-card { border: 1px solid var(--color-border-line); border-radius: 16px; padding: 18px; }
+    .ez-card h3 { font-size: 15px; margin: 0 0 8px; } .ez-card p { font-size: 16px; line-height: 1.5; margin: 0 0 12px; }
+    .ez-bar { display: grid; grid-template-columns: 44px 1fr; gap: 10px; align-items: center; font-size: 14px; margin-top: 8px; }
+    .ez-bar div { display: flex; align-items: center; gap: 8px; min-width: 0; } .ez-bar i { height: 22px; border-radius: 4px; flex: none; } .ez-bar b { white-space: nowrap; }
+    .ez-yr { display: grid; grid-template-columns: 56px 190px 190px minmax(200px, 1fr) 110px; gap: 6px 14px; align-items: center; padding: 14px 4px; border-top: 1px solid var(--color-border-line); font-size: 15px; }
+    .ez-yr > b:first-child { font-size: 17px; } .ez-boxes { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; } .ez-boxes i { width: 16px; height: 16px; border-radius: 3px; background-color: #f08c3a; } .ez-boxes span { font-size: 13px; color: var(--color-fg-muted); margin-left: 4px; }
+    @media (max-width: 900px) { .ez-yr { grid-template-columns: 1fr 1fr; } .ez-yr > b:first-child { grid-column: 1; } .ez-yr .ez-v { grid-column: 2; grid-row: 1; text-align: right; } .ez-yr .ez-boxes { grid-column: 1 / -1; } #ez-head { font-size: 20px; } }
     #birfs .fs-pair i.pv-s { left: 8%; right: 51%; } #birfs .fs-pair i.pv-v { left: 51%; right: 8%; background-color: var(--gz-pv, #f08c3a); }
     #birfs .fs-pair span.pv-s { left: 0; right: 50%; } #birfs .fs-pair span.pv-v { left: 50%; right: 0; }
     #birfs .fs-pair span strong { display: block; font-size: 12px; font-weight: 700; }
@@ -684,6 +693,14 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
       <div id="fs-charts"></div>
       <div class="gz-wrap"><table class="gz-table" id="fs-alltable"></table></div>
       <p class="gz-note" id="fs-allnote" style="margin-top: 12px"></p>
+    </div>
+    <div id="fs-ez" hidden>
+      <p id="ez-head"></p>
+      <div class="ez-cards" id="ez-cards"></div>
+      <h3 style="font-size: 17px; margin: 24px 0 4px">Year by year</h3>
+      <p class="gz-note" style="font-size: 14px; margin: 0 0 10px">Imagine we sold 10 boxes in the year. The orange boxes are the stock still in our stockroom at the end. Fewer orange boxes is better.</p>
+      <div id="ez-years"></div>
+      <p class="gz-note" id="ez-note" style="margin-top: 12px; line-height: 1.6"></p>
     </div>
     <div id="fs-tr" hidden>
       <div id="tr-pair" style="margin-bottom: 18px"></div>
@@ -2253,14 +2270,49 @@ dash.draw('ox-branch-rows', (tb) => {
     });
     c.append(p); box.append(c);
   };
+  const trendCols = (fs, short5) => {
+    return fs.map((f) => {
+      const no = [0, 0, 0, null, null], pick = (k, ...ls) => ls.map((l) => find(f, k, l)).find(Boolean) || no, s = pick('inc', 'Revenue', 'Sales', 'Net sales'), c = pick('inc', 'Cost of sales', 'Cost of'), v = pick('bal', 'Inventor', 'Merchandise inventor'), g = (x) => x[3] != null && x[4] ? (x[3] / x[4] - 1) * 100 : null;
+      return {yr: f.year, short: short5(f), y: f.year + (short5(f) ? '*' : ''), s: s[3], c: c[3], v: v[3], ds: f.uneven ? null : g(s), dc: f.uneven ? null : g(c), dv: g(v), pc: c[3] != null && s[3] ? c[3] / s[3] * 100 : null, pv: short5(f) || v[3] == null || !s[3] ? null : v[3] / s[3] * 100};
+    });
+  };
+  // The same trend in plain words and pictures
+  const drawEasy = (mine) => {
+    const fs = mine.slice().reverse(), last = mine[0]; let cols = trendCols(fs, (f) => /^5-month/.test(f.period)).filter((c) => c.s && c.v != null && c.c != null);
+    const jump = cols.map((c) => c.ds > 200).lastIndexOf(true); if (jump > 0) cols = cols.slice(jump); // a much smaller, different business before this
+    const a = cols.find((c) => !c.short), z = cols[cols.length - 1], h = (v) => '₱' + Math.round(v), dir = (p) => Math.abs(p) < 2 ? 0 : p > 0 ? 1 : -1;
+    const S = z.s / a.s * 100, V = z.v / a.v * 100, ds = dir(S - 100), dv = dir(V - 100), W = {'1': 'more', '0': 'about the same', '-1': 'less'};
+    $('fs-kicker').textContent = last.company + ' · simple view, ' + a.yr + ' to ' + z.yr;
+    $('ez-head').textContent = 'Compared with ' + a.yr + ', we sell ' + W[ds] + (ds * dv < 0 ? ' but' : ' and') + ' we keep ' + W[dv] + (dv ? ' stock.' : ' amount of stock.');
+    const card = (t, text, rows, colour) => {
+      const c = el('div', null, 'ez-card'), hi = Math.max(...rows.map((x) => x[1])); c.append(el('h3', t), el('p', text));
+      rows.forEach(([l, v, k]) => { const b = el('div', null, 'ez-bar'), w = el('div'), i = el('i'); i.style.width = v / hi * 72 + '%'; i.style.backgroundColor = k || colour; w.append(i, el('b', h(v))); b.append(el('span', l), w); c.append(b); });
+      return c;
+    };
+    const left = 100 - z.pc;
+    $('ez-cards').replaceChildren(
+      card('Sales', 'For every ₱100 we sold in ' + a.yr + ', we sold ' + h(S) + ' in ' + z.yr + '.', [[a.yr, 100], [z.yr, S]], 'var(--gz-c0)'),
+      card('Stock in our stockroom', 'For every ₱100 of stock we had in ' + a.yr + ', we had ' + h(V) + ' in ' + z.yr + '.', [[a.yr, 100], [z.yr, V]], '#f08c3a'),
+      card('What is left from each ₱100 sale', 'In ' + z.yr + ', ' + h(z.pc) + ' paid for the goods. ' + h(left) + ' was left for salaries, rent, other bills and profit. In ' + a.yr + ' it was ' + h(100 - a.pc) + '.', [[a.yr, 100 - a.pc], [z.yr, left]], '#12a150'));
+    let was = null;
+    $('ez-years').replaceChildren(...cols.map((c) => {
+      const row = el('div', null, 'ez-yr'), say = (n, p) => p == null ? n + ': –' : [n + ' went down ▼', n + ' stayed the same', n + ' went up ▲'][dir(p) + 1], n = c.pv == null ? 0 : Math.round(c.pv / 10);
+      const sale = c.short ? null : c.ds != null ? c.ds : was ? (c.s / was.s - 1) * 100 : null, box = el('div', null, 'ez-boxes');
+      if (c.short) box.append(el('span', 'Only 5 months, so we skip this one'));
+      else { for (let i = 0; i < n; i++) box.append(el('i')); box.append(el('span', n + (n === 1 ? ' box' : ' boxes'))); }
+      const d = c.short || !was ? null : c.pv - was.pv;
+      row.append(el('b', String(c.yr)), el('span', c.short ? 'Short year' : say('Sales', sale)), el('span', say('Stock', c.dv)), box, el('b', d == null ? (c.short ? '' : 'Start') : Math.abs(d) < 1 ? '😐 Same' : d < 0 ? '😊 Better' : '😟 Worse', 'ez-v'));
+      if (!c.short) was = c;
+      return row;
+    }));
+    $('ez-note').textContent = 'Better or worse looks only at stock compared with sales, not at profit. Boxes are counted by peso value and rounded, so a year can be better or worse with the same number of boxes. Up or down is against the year before; less than 2% counts as the same.'
+      + (cols.some((c) => c.short) ? ' The year after the short one is compared with the last full year.' : '') + (jump > 0 ? ' This starts in ' + a.yr + ' because the business became much bigger that year.' : '') + ' For exact numbers, press Trend %.';
+  };
   // Sales, cost of sales and inventory in percent, year by year
   const drawTrend = (mine, canFc) => {
     const fs = mine.slice().reverse(), last = mine[0], short5 = (f) => /^5-month/.test(f.period), five = fs.some(short5);
     const p1 = (v) => v == null ? '–' : (v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + '%', pS = (v) => v == null ? '–' : (v > 0 ? '+' : '') + p1(v);
-    const cols = fs.map((f) => {
-      const no = [0, 0, 0, null, null], pick = (k, ...ls) => ls.map((l) => find(f, k, l)).find(Boolean) || no, s = pick('inc', 'Revenue', 'Sales', 'Net sales'), c = pick('inc', 'Cost of sales', 'Cost of'), v = pick('bal', 'Inventor', 'Merchandise inventor'), g = (x) => x[3] != null && x[4] ? (x[3] / x[4] - 1) * 100 : null;
-      return {y: f.year + (short5(f) ? '*' : ''), s: s[3], c: c[3], v: v[3], ds: f.uneven ? null : g(s), dc: f.uneven ? null : g(c), dv: g(v), pc: c[3] != null && s[3] ? c[3] / s[3] * 100 : null, pv: short5(f) || v[3] == null || !s[3] ? null : v[3] / s[3] * 100};
-    });
+    const cols = trendCols(fs, short5);
     const est = canFc && last.year < Math.max(...all.map((f) => f.year)), from = est ? cols.length : 99;
     if (est) { // the next year is not filed yet: forecast sales and cost, inventory at the latest share of sales
       const B = fcBasis(mine), x = fcRun(B, B.base)[0], z = cols[cols.length - 1], c = x.rev - x.gp, v = x.rev * z.pv / 100;
@@ -2442,15 +2494,16 @@ dash.draw('ox-branch-rows', (tb) => {
     if (!cos.includes(co)) co = cos[0];
     const mine = all.filter((f) => f.short === co).sort((a, b) => b.year - a.year);
     const canFc = full(mine).length >= 4;
-    const nxt = canFc ? [1, 2, 3, 4, 5].map((i) => mine[0].year + i) : [], isFc = nxt.includes(yr), isAll = yr === 'all' && mine.length > 1, isTr = yr === 'trend' && mine.length > 1;
-    const f = mine.find((x) => x.year === yr) || mine[0]; if (!isAll && !isFc && !isTr) yr = f.year;
+    const nxt = canFc ? [1, 2, 3, 4, 5].map((i) => mine[0].year + i) : [], isFc = nxt.includes(yr), isAll = yr === 'all' && mine.length > 1, isTr = yr === 'trend' && mine.length > 1, isEz = yr === 'easy' && mine.length > 1;
+    const f = mine.find((x) => x.year === yr) || mine[0]; if (!isAll && !isFc && !isTr && !isEz) yr = f.year;
     const cols = f.cols || [String(f.year), String(f.prior)];
     seg($('fs-co'), cos.map((c) => [c, c]), co, (v) => { co = v; fcOwn = null; });
-    seg($('fs-yr'), [...(mine.length > 1 ? [['all', 'All years'], ['trend', 'Trend %']] : []), ...mine.map((x) => [x.year, String(x.year)])], yr, (v) => { yr = v; });
+    seg($('fs-yr'), [...(mine.length > 1 ? [['all', 'All years'], ['easy', 'Simple'], ['trend', 'Trend %']] : []), ...mine.map((x) => [x.year, String(x.year)])], yr, (v) => { yr = v; });
     $('fc-yr-ctl').hidden = !canFc; seg($('fc-yr'), nxt.map((x) => [x, String(x)]), yr, (v) => { yr = v; });
     seg($('fs-st'), ST.filter(([k]) => f[k]), st, (v) => { st = v; });
-    $('fs-one').hidden = isAll || isFc || isTr; $('fs-tr').hidden = !isTr; $('fs-fc').hidden = !isFc; $('fs-all').hidden = !isAll;
+    $('fs-one').hidden = isAll || isFc || isTr || isEz; $('fs-ez').hidden = !isEz; $('fs-tr').hidden = !isTr; $('fs-fc').hidden = !isFc; $('fs-all').hidden = !isAll;
     if (isAll) return drawAll(mine);
+    if (isEz) return drawEasy(mine);
     if (isTr) return drawTrend(mine, canFc);
     if (isFc) return drawFc(mine);
     $('fs-kicker').textContent = f.company + ' · ' + f.period;
