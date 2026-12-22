@@ -73,11 +73,11 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
     sources.monthly = {status: 'ok', data: p.monthly || []};
     const ox = p.opex || {cols: [], rows: []};
     // Names shown for each company; the locked workbook rows still carry the old ones
-    const CO = {'Taipan': 'Pan Inc', 'First Pac': 'Pacific Inc'};
+    const CO = {'Taipan': 'Pan Inc', 'First Pac': 'Pacific Inc', 'HEVA': 'Aveh Inc'};
     sources.opex = {status: 'ok', data: ox.rows.map((r) => {
       const o = Object.fromEntries(ox.cols.map((c, i) => [c, r[i]]));
       o.company = CO[o.company] || o.company;
-      o.branch = String(o.branch).replace(/^(Corporate )(Taipan|First Pac)$/, (_, a, b) => a + CO[b]);
+      o.branch = String(o.branch).replace(/^(Corporate )(Taipan|First Pac|HEVA)$/, (_, a, b) => a + CO[b]);
       return o;
     })};
     ready = true;
@@ -561,7 +561,7 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
   <section class="gz-sec gz-card" id="expenses" data-panel="expenses" hidden>
     <div class="gz-sec-head">
       <div>
-        <p class="gz-kicker">Operating expenses 2026 · Pan Inc, Pacific Inc and HEVA</p>
+        <p class="gz-kicker">Operating expenses 2026 · Pan Inc, Pacific Inc and Aveh Inc</p>
         <h2>Expenses per branch</h2>
       </div>
     </div>
@@ -571,7 +571,7 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
           <button type="button" data-oxco="" aria-pressed="true">All companies</button>
           <button type="button" data-oxco="Pan Inc" aria-pressed="false">Pan Inc</button>
           <button type="button" data-oxco="Pacific Inc" aria-pressed="false">Pacific Inc</button>
-          <button type="button" data-oxco="HEVA" aria-pressed="false">HEVA</button>
+          <button type="button" data-oxco="Aveh Inc" aria-pressed="false">Aveh Inc</button>
         </div>
       </div>
       <div class="gz-ctl">
@@ -752,7 +752,7 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
       <ul class="gz-note" style="line-height: 1.7; padding-left: 18px">
         <li>Sales and purchases: “Your own trend” repeats each month of the year before, adjusted by half of the store’s own growth over the past year (Forecast 1 on the first tab). “Philippine market” grows it by what similar Visayas chains report: +0.2% for the rest of 2026 and +0.6% in 2027 (Forecast 2). The sales reports end in April 2026, so May 2026 onward is forecast.</li>
         <li>Expenses: January to October 2026 are actual. November 2026 is not fully booked yet, so it is forecast along with everything after it. Each expense account repeats the same month of 2026, so January permits and taxes come back in January. Months not seen yet, and accounts that only started during 2026 such as depreciation, use that account’s 2026 monthly average. No price or rate increases are added.</li>
-        <li>Profit after expenses is sales minus purchases minus expenses. Head offices (Corporate Pan Inc, Pacific Inc, HEVA, HVG Office and Quiapo Office) only have expenses, so they lower the total.</li>
+        <li>Profit after expenses is sales minus purchases minus expenses. Head offices (Corporate Pan Inc, Pacific Inc, Aveh Inc, HVG Office and Quiapo Office) only have expenses, so they lower the total.</li>
         <li>A store needs at least 13 months of sales up to April 2026 for a sales forecast. Stores without that show only their expenses, which still count in the total. A month missing from a store’s reports is filled with its average of the last 12 reported months.</li>
         <li>Not known to the forecast: a December 13th-month payout if it is booked all at once, new stores, closures, power rate changes or price increases.</li>
       </ul>
@@ -765,7 +765,7 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 <li>Every figure comes from monthly sales and purchases reports. Each month is compared with the same month a year earlier.</li>
 <li>Sales include outright and concession sales. Purchases are outright purchases. Gross profit is sales minus purchases, so it moves with buying timing and is not a margin on cost of goods sold.</li>
 <li>Totals add up every store.</li>
-<li>Expenses per branch come from the OPEX summary workbook (Jan–Nov 2026) for Pan Inc (Taipan Development), Pacific Inc (First Pacific Fortune) and HEVA Management (old and new books together). Amounts are net, so a few lines are negative where recoveries exceeded costs.</li>
+<li>Expenses per branch come from the OPEX summary workbook (Jan–Nov 2026) for Pan Inc (Taipan Development), Pacific Inc (First Pacific Fortune) and Aveh Inc (HEVA Management) (old and new books together). Amounts are net, so a few lines are negative where recoveries exceeded costs.</li>
 </ul>
 </details>
 </div>
@@ -2248,7 +2248,7 @@ dash.draw('ox-branch-rows', (tb) => {
     const tb = el('tbody');
     rows.forEach(([l, v]) => { const t = el('tr', null, /^(Gross profit|Net income|Total)/.test(l) && !/margin/.test(l) ? 'fs-t' : ''); t.append(el('td', l), ...v.map((x) => el('td', typeof x === 'string' ? x : mil(x)))); tb.append(t); });
     $('fs-alltable').replaceChildren(th, tb);
-    $('fs-allnote').textContent = (ys.some((y) => /\*/.test(y)) ? '* 2020 covers only 5 months (October 2019 to February 2020), because the fiscal year-end moved from September to February. ' : '') + 'Each year is taken from its own audited report. Click a year above to see its full statements.' + (fs.some((f) => f.year === 2019 && f.short === 'Pacific Inc') ? ' 2019 net income was later restated; open 2019 to see the details.' : fs.some((f) => f.year === 2020 && f.short === 'Pan Inc') ? ' 2020 was later restated; open 2020 to see the details.' : '');
+    $('fs-allnote').textContent = (ys.some((y) => /\*/.test(y)) ? '* 2020 covers only 5 months (October 2019 to February 2020), because the fiscal year-end moved from September to February. ' : '') + 'Each year is taken from its own audited report. Click a year above to see its full statements.' + (fs.some((f) => f.year === 2019 && f.short === 'Pacific Inc') ? ' 2019 net income was later restated; open 2019 to see the details.' : fs.some((f) => f.year === 2020 && f.short === 'Pan Inc') ? ' 2020 was later restated; open 2020 to see the details.' : fs.some((f) => f.year === 2019 && f.short === 'Aveh Inc') ? ' 2019 was later restated; open 2019 to see the details. The business changed in 2023, so revenue from then on is not comparable with the years before.' : '');
   };
   // 5-year forecast, worked out here from the unlocked statements
   // Philippine economy by calendar year: [real GDP growth %, inflation %]. Past: PSA. 2026 to 2028: World Bank (2 Dec 2026) and BSP (17 Dec 2026). After 2028: growth held at the 2028 level, inflation at the BSP 3% target.
@@ -2260,7 +2260,9 @@ dash.draw('ox-branch-rows', (tb) => {
     const out = []; for (const f of mine) { if (/^5-month/.test(f.period) || (out.length && out[0].year !== f.year + 1)) break; out.unshift(f); } return out.slice(-6);
   };
   const fcBasis = (mine) => {
-    const fs = full(mine), v = (k, l) => fs.map((f) => (find(f, k, l) || [])[3]);
+    const six = full(mine), rv = six.map((f) => find(f, 'inc', 'Revenue')[3]);
+    let from = 0; rv.forEach((x, i) => { if (i && x > rv[i - 1] * 2) from = i; }); // revenue more than doubled: a different business, start there
+    const own = from > 0, fs = six.slice(from), v = (k, l) => fs.map((f) => (find(f, k, l) || [])[3]);
     const rev = v('inc', 'Revenue'), gp = v('inc', 'Gross profit'), bc = fs.some((f) => find(f, 'inc', 'Total operating expenses and borrowing cost')), ox = v('inc', bc ? 'Total operating expenses and borrowing cost' : 'Operating expenses'), n = fs.length - 1; // some reports list borrowing cost separately
     const ch = (a) => a.slice(1).map((x, i) => x / a[i] - 1), mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
     const dr = ch(rev), dx = ch(ox), mr = mean(dr), mx = mean(dx);
@@ -2271,14 +2273,16 @@ dash.draw('ox-branch-rows', (tb) => {
       const k = Math.max(-.9, Math.min(.9, s ? x.reduce((z, v, i) => z + (v - p) * (y[i] - q), 0) / s : 0)); return {k, mid: (q - k * p) / (1 - k)};
     };
     const mg = rev.map((x, i) => gp[i] / x), fg = follow(dr), fm = follow(mg);
+    const lvl = mean(rev), opm = mean(rev.map((x, i) => (gp[i] - ox[i]) / x)), oxl = ox[n] * (1 + slope * (lvl / rev[n] - 1));
     return {fs, n, rev, gp, ox, bc, slope, swing: mean(dr.map(Math.abs)), last: dr[n - 1], ni: v('inc', 'Net income / (loss) for the period'), eq: v('bal', 'Total equity'),
-      news: (() => { const end = 1 + Math.max(0, MON.findIndex((m) => fs[n].period.includes(m))), avg = mean(fs.slice(1).map((f) => econ(f.year, end))); return [1, 2, 3, 4, 5].map((i) => econ(fs[n].year + i, end) - avg); })(),
-      kg: fg.k, km: fm.k, dr,
-      base: {g: +(fg.mid * 100).toFixed(1), m: +(fm.mid * 100).toFixed(1), e: Math.round(slope * 100)}};
+      own, lvl, opm, since: six[from].year,
+      news: own ? [0, 0, 0, 0, 0] : (() => { const end = 1 + Math.max(0, MON.findIndex((m) => fs[n].period.includes(m))), avg = mean(fs.slice(1).map((f) => econ(f.year, end))); return [1, 2, 3, 4, 5].map((i) => econ(fs[n].year + i, end) - avg); })(),
+      kg: own ? .5 : fg.k, km: own ? .5 : fm.k, dr,
+      base: own ? {g: 0, m: +((oxl / lvl + opm) * 100).toFixed(1), e: Math.round(slope * 100)} : {g: +(fg.mid * 100).toFixed(1), m: +(fm.mid * 100).toFixed(1), e: Math.round(slope * 100)}};
   };
   const fcRun = (B, c) => {
     let rev = B.rev[B.n], ox = B.ox[B.n], eq = B.eq[B.n]; const out = [], m0 = B.gp[B.n] / rev * 100, g0 = B.last * 100;
-    for (let i = 1; i <= 5; i++) { const pat = c.g + (g0 - c.g) * Math.pow(B.kg, i), nw = B.news[i - 1], g = pat + nw, m = c.m + (m0 - c.m) * Math.pow(B.km, i); rev *= 1 + g / 100; ox *= 1 + g * c.e / 1e4; const gp = rev * m / 100, op = gp - ox, ni = op * .75; eq += ni; out.push({year: B.fs[B.n].year + i, pat, nw, g, m, rev, gp, ox, op, ni, eq}); }
+    for (let i = 1; i <= 5; i++) { const at = (j) => B.lvl + (B.rev[B.n] - B.lvl) * Math.pow(.5, j), pat = B.own ? c.g + (at(i) / at(i - 1) - 1) * 100 : c.g + (g0 - c.g) * Math.pow(B.kg, i), nw = B.news[i - 1], g = pat + nw, m = c.m + (m0 - c.m) * Math.pow(B.km, i); rev *= 1 + g / 100; ox *= 1 + g * c.e / 1e4; const gp = rev * m / 100, op = gp - ox, ni = op * .75; eq += ni; out.push({year: B.fs[B.n].year + i, pat, nw, g, m, rev, gp, ox, op, ni, eq}); }
     return out;
   };
   const pct = (x) => (Math.abs(x) < .05 ? '' : x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toFixed(1) + '%';
@@ -2299,11 +2303,21 @@ dash.draw('ox-branch-rows', (tb) => {
     const rows = [['Revenue', B.rev[B.n], 'rev'], ['Gross profit', B.gp[B.n], 'gp'], ['Operating expenses' + (B.bc ? ' and borrowing cost' : ''), B.ox[B.n], 'ox'], ['Profit / (loss) from operation', op0, 'op'], ['Net income / (loss)', B.ni[B.n], 'ni'], ['Total equity', B.eq[B.n], 'eq']];
     const th = el('thead'), tr = el('tr'); ['₱ millions', last.year + ' actual', ...R.map((x) => String(x.year))].forEach((h) => { const x = el('th', h); x.scope = 'col'; tr.append(x); }); th.append(tr);
     const tb = el('tbody'); rows.forEach(([l, a, k]) => { const x = el('tr', null, /^(Net|Total)/.test(l) ? 'fs-t' : ''); x.append(el('td', l), el('td', mil(a)), ...R.map((o) => el('td', mil(o[k])))); tb.append(x); });
-    [['Sales change', B.last * 100, 'g', pct], ['  from your ' + B.fs.length + '-year pattern', null, 'pat', pct], ['  from the news and outlook', null, 'nw', pct], ['Gross margin', B.gp[B.n] / B.rev[B.n] * 100, 'm', (x) => x.toFixed(1) + '%']].forEach(([l, a, k, f]) => { const x = el('tr'); if (a == null) x.className = 'fs-i'; x.append(el('td', l.trim()), el('td', a == null ? '' : f(a)), ...R.map((o) => el('td', f(o[k])))); tb.append(x); });
+    [['Sales change', B.last * 100, 'g', pct], ...(B.own ? [] : [['  from your ' + B.fs.length + '-year pattern', null, 'pat', pct], ['  from the news and outlook', null, 'nw', pct]]), ['Gross margin', B.gp[B.n] / B.rev[B.n] * 100, 'm', (x) => x.toFixed(1) + '%']].forEach(([l, a, k, f]) => { const x = el('tr'); if (a == null) x.className = 'fs-i'; x.append(el('td', l.trim()), el('td', a == null ? '' : f(a)), ...R.map((o) => el('td', f(o[k])))); tb.append(x); });
     const be = el('tr'); be.append(el('td', 'Gross margin needed to break even'), el('td', (B.ox[B.n] / B.rev[B.n] * 100).toFixed(1) + '%'), ...R.map((o) => el('td', (o.ox / o.rev * 100).toFixed(1) + '%'))); tb.append(be);
     $('fc-table').replaceChildren(th, tb);
     const neg = R.find((x) => x.eq < 0);
     $('fc-warn').hidden = !neg; if (neg) $('fc-warn').textContent = 'With these numbers, losses use up all of the company’s equity by ' + neg.year + ' unless new capital comes in.';
+    if (B.own) return $('fc-how').replaceChildren(...[
+      'Based only on this company’s own audited reports, ' + B.since + ' to ' + last.year + '. No economic news or outlook is used.',
+      'Years before ' + B.since + ' are left out. Revenue more than doubled in ' + B.since + ' when the business changed, so the older years are not comparable.',
+      'Sales changes since then: ' + B.dr.map((x, i) => B.fs[i + 1].year + ' ' + pct(x * 100)).join(', ') + '. That is too few years, and too mixed, to show a steady trend.',
+      'Sales: instead of stretching the best or the worst year forward, sales move halfway each year toward the ' + B.fs.length + '-year average of ₱' + mil(B.lvl) + ' million. No growth is assumed after that; you can add some in the boxes above.',
+      'Profit: the operating margin averaged ' + (B.opm * 100).toFixed(1) + '% of sales in those years, against ' + ((B.gp[B.n] - B.ox[B.n]) / B.rev[B.n] * 100).toFixed(1) + '% in ' + last.year + '. The forecast moves back toward that average, which needs a gross margin of about ' + B.base.m.toFixed(1) + '%.',
+      'Operating expenses: a 10% change in sales is taken to change expenses by about ' + (B.slope * 10).toFixed(0) + '%, as in those years.',
+      'Net income: 25% regular income tax on profits, and the same rate as a tax benefit on losses. Casualty losses, land sales, new loans, new branches and new capital are not included.',
+      B.fs.length + ' years is a very short history, so treat this as a rough guide. Actual results can land well above or below it.'
+    ].map((x) => el('li', x)));
     $('fc-how').replaceChildren(...[
       'Based on the ' + B.fs.length + ' full-year audited reports from ' + B.fs[0].year + ' to ' + last.year + '. Short or older years are left out because they are not comparable.',
       'Sales changes in those years: ' + B.dr.map((x, i) => B.fs[i + 1].year + ' ' + pct(x * 100)).join(', ') + '.',
@@ -2365,7 +2379,7 @@ dash.draw('ox-branch-rows', (tb) => {
     $('fs-note').textContent = 'Copied from the audited financial statements filed with the BIR and SEC. Auditor: ' + f.auditor + '. Amounts in brackets are negative. Totals can differ by a few pesos because of rounding in the filing.';
   };
   // Names shown for each company, whatever short name its locked block carries
-  const NAMES = [[/^First Pacific/i, 'Pacific Inc'], [/^Tai-?pan/i, 'Pan Inc']];
+  const NAMES = [[/^First Pacific/i, 'Pacific Inc'], [/^Tai-?pan/i, 'Pan Inc'], [/^HEVA/i, 'Aveh Inc']];
   window.ideskFS = (list) => { all = list.map((f) => ({...f, short: (NAMES.find(([re]) => re.test(f.company)) || [0, f.short])[1]})); const b = $('tab-birfs'); b.hidden = !all.length; draw(); if (!all.length && location.hash === '#bir-fs') document.querySelector('[data-tab="sales"]').click(); };
 })();
 </script>
