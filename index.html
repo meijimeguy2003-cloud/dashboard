@@ -648,6 +648,7 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
     #birfs .fs-trio .fs-bars { min-width: 430px; } #tr-table td, #tr-table th { padding-left: 7px; padding-right: 7px; font-size: 13px; }
     #birfs .fs-pair i.pv-s { left: 8%; right: 51%; } #birfs .fs-pair i.pv-v { left: 51%; right: 8%; background-color: var(--gz-pv, #f08c3a); }
     #birfs .fs-pair span.pv-s { left: 0; right: 50%; } #birfs .fs-pair span.pv-v { left: 50%; right: 0; }
+    #birfs .fs-pair span strong { display: block; font-size: 12px; font-weight: 700; }
     #birfs .fs-pair b { display: block; font-size: 13px; font-weight: 600; margin-top: 2px; font-variant-numeric: tabular-nums; }
     #birfs .fs-key { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; color: var(--color-fg-muted); margin: 0 0 6px; }
     #birfs .fs-key i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; background-color: var(--gz-c0); }
@@ -2270,16 +2271,16 @@ dash.draw('ox-branch-rows', (tb) => {
     { // sales beside inventory, same peso scale
       const box = el('div', null, 'fs-chart'), key = el('div', null, 'fs-key'), p = el('div', null, 'fs-bars fs-pair'), hi = Math.max(...cols.map((c) => Math.max(c.s, c.v))), H = 190;
       [['Sales for the year', ''], ['Inventory at year-end', '#f08c3a']].forEach(([t, c]) => { const k = el('div'), i = el('i'); if (c) i.style.backgroundColor = c; k.append(i, t); key.append(k); });
-      p.style.minWidth = cols.length * 84 + 'px';
+      p.style.minWidth = cols.length * 104 + 'px';
       cols.forEach((c, i) => {
-        const col = el('div', null, 'fs-col'), area = el('div', null, 'fs-area'); area.style.height = H + 22 + 'px';
-        [['pv-s', c.s, 'Sales'], ['pv-v', c.v, 'Inventory']].forEach(([k, v, t]) => {
+        const col = el('div', null, 'fs-col'), area = el('div', null, 'fs-area'); area.style.height = H + 40 + 'px';
+        [['pv-s', c.s, 'Sales', c.ds], ['pv-v', c.v, 'Inventory', c.dv]].forEach(([k, v, t, d]) => {
           const b = el('i', null, k + (i >= from ? ' fs-fc' : '')), n = el('span', v == null ? '–' : Math.round(v / 1e6).toLocaleString('en-US'), k), h = v == null ? 0 : Math.max(2, v / hi * H);
-          b.style.height = h + 'px'; b.style.bottom = '0'; n.style.bottom = h + 1 + 'px'; b.title = n.title = t + ' ' + c.y + ': ' + peso(Math.round(v)); area.append(b, n);
+          b.style.height = h + 'px'; b.style.bottom = '0'; n.style.bottom = h + 1 + 'px'; b.title = n.title = t + ' ' + c.y + ': ' + peso(Math.round(v)) + (d == null ? '' : ', ' + pS(d) + ' from the year before'); n.prepend(el('strong', pS(d))); area.append(b, n);
         });
         col.append(area, el('em', c.y), el('b', p1(c.pv))); p.append(col);
       });
-      box.append(el('h3', 'Sales vs inventory (₱ millions)'), key, p, el('p', 'The % under each year is inventory as a share of that year’s sales. A rising % means stock is growing faster than sales.', 'gz-note')); box.lastChild.style.marginTop = '10px';
+      box.append(el('h3', 'Sales vs inventory (₱ millions)'), key, p, el('p', 'The % on each bar is the change from the year before. The % under each year is inventory as a share of that year’s sales. A rising % means stock is growing faster than sales.', 'gz-note')); box.lastChild.style.marginTop = '10px';
       $('tr-pair').replaceChildren(box);
     }
     $('tr-change').replaceChildren();
