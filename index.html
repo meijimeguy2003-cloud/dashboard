@@ -677,8 +677,8 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
       <div class="gz-wrap"><table class="gz-table" id="fc-table"></table></div>
       <details class="gz-foot" style="margin-top: 16px"><summary>Try your own numbers</summary>
       <div class="fc-own">
-        <label for="fc-g">Sales change heading to (% a year)<input id="fc-g" type="number" step="0.5" min="-60" max="60"></label>
-        <label for="fc-m">Gross margin heading to (%)<input id="fc-m" type="number" step="0.1" min="0" max="60"></label>
+        <label for="fc-g">Sales pattern settling at (% a year)<input id="fc-g" type="number" step="0.5" min="-60" max="60"></label>
+        <label for="fc-m">Gross margin settling at (%)<input id="fc-m" type="number" step="0.1" min="0" max="60"></label>
         <label for="fc-e">Part of expenses that moves with sales (%)<input id="fc-e" type="number" step="5" min="0" max="100"></label>
         <button type="button" class="gz-link" id="fc-reset" hidden>Reset</button>
       </div>
@@ -2244,6 +2244,10 @@ dash.draw('ox-branch-rows', (tb) => {
     $('fs-allnote').textContent = (ys.some((y) => /\*/.test(y)) ? '* 2020 covers only 5 months (October 2019 to February 2020), because the fiscal year-end moved from September to February. ' : '') + 'Each year is taken from its own audited report. Click a year above to see its full statements.' + (fs.some((f) => f.year === 2019 && f.short === 'First Pac') ? ' 2019 net income was later restated; open 2019 to see the details.' : '');
   };
   // 5-year forecast, worked out here from the unlocked statements
+  // Philippine economy by calendar year: [real GDP growth %, inflation %]. Past: PSA. 2026 to 2028: World Bank (2 Dec 2026) and BSP (17 Dec 2026). After 2028: growth held at the 2028 level, inflation at the BSP 3% target.
+  const ECON = {2020: [-9.5, 2.4], 2021: [5.7, 3.9], 2022: [7.6, 5.8], 2023: [5.5, 6.0], 2024: [5.7, 3.2], 2025: [4.4, 1.7], 2026: [2.5, 5.9], 2027: [4.6, 5.2], 2028: [5.0, 3.3]}, LATER = [5.0, 3.0];
+  const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const econ = (y, end) => { const s = (c) => { const e = ECON[c] || LATER; return e[0] + e[1]; }; return s(y) * end / 12 + s(y - 1) * (12 - end) / 12; }; // fiscal year ending in month "end"
   let fcOwn = null;
   const full = (mine) => { // full years in a row, oldest first
     const out = []; for (const f of mine) { if (/^5-month/.test(f.period) || (out.length && out[0].year !== f.year + 1)) break; out.unshift(f); } return out.slice(-6);
@@ -2254,17 +2258,23 @@ dash.draw('ox-branch-rows', (tb) => {
     const ch = (a) => a.slice(1).map((x, i) => x / a[i] - 1), mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
     const dr = ch(rev), dx = ch(ox), mr = mean(dr), mx = mean(dx);
     const slope = Math.min(1, Math.max(0, dr.reduce((a, x, i) => a + (x - mr) * (dx[i] - mx), 0) / dr.reduce((a, x) => a + (x - mr) ** 2, 0)));
-    const m3 = rev.map((x, i) => gp[i] / x).slice(-3);
+    // how one year has followed the one before: next = middle + k * (this - middle)
+    const follow = (a) => {
+      const x = a.slice(0, -1), y = a.slice(1), p = mean(x), q = mean(y), s = x.reduce((z, v) => z + (v - p) ** 2, 0);
+      const k = Math.max(-.9, Math.min(.9, s ? x.reduce((z, v, i) => z + (v - p) * (y[i] - q), 0) / s : 0)); return {k, mid: (q - k * p) / (1 - k)};
+    };
+    const mg = rev.map((x, i) => gp[i] / x), fg = follow(dr), fm = follow(mg);
     return {fs, n, rev, gp, ox, slope, swing: mean(dr.map(Math.abs)), last: dr[n - 1], ni: v('inc', 'Net income / (loss) for the period'), eq: v('bal', 'Total equity'),
-      base: {g: 0, m: +(mean(m3) * 100).toFixed(1), e: Math.round(slope * 100)}};
+      news: (() => { const end = 1 + Math.max(0, MON.findIndex((m) => fs[n].period.includes(m))), avg = mean(fs.slice(1).map((f) => econ(f.year, end))); return [1, 2, 3, 4, 5].map((i) => econ(fs[n].year + i, end) - avg); })(),
+      kg: fg.k, km: fm.k, dr,
+      base: {g: +(fg.mid * 100).toFixed(1), m: +(fm.mid * 100).toFixed(1), e: Math.round(slope * 100)}};
   };
   const fcRun = (B, c) => {
-    // each year closes half of the gap between the latest actual level and the level the case is heading to
     let rev = B.rev[B.n], ox = B.ox[B.n], eq = B.eq[B.n]; const out = [], m0 = B.gp[B.n] / rev * 100, g0 = B.last * 100;
-    for (let i = 1; i <= 5; i++) { const k = Math.pow(.5, i), g = c.g + (g0 - c.g) * k, m = c.m + (m0 - c.m) * k; rev *= 1 + g / 100; ox *= 1 + g * c.e / 1e4; const gp = rev * m / 100, op = gp - ox, ni = op * .75; eq += ni; out.push({year: B.fs[B.n].year + i, g, m, rev, gp, ox, op, ni, eq}); }
+    for (let i = 1; i <= 5; i++) { const pat = c.g + (g0 - c.g) * Math.pow(B.kg, i), nw = B.news[i - 1], g = pat + nw, m = c.m + (m0 - c.m) * Math.pow(B.km, i); rev *= 1 + g / 100; ox *= 1 + g * c.e / 1e4; const gp = rev * m / 100, op = gp - ox, ni = op * .75; eq += ni; out.push({year: B.fs[B.n].year + i, pat, nw, g, m, rev, gp, ox, op, ni, eq}); }
     return out;
   };
-  const pct = (x) => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toFixed(1) + '%';
+  const pct = (x) => (Math.abs(x) < .05 ? '' : x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toFixed(1) + '%';
   const drawFc = (mine) => {
     const B = fcBasis(mine), last = B.fs[B.n], c = fcOwn || B.base, R = fcRun(B, c), end = R[4].year;
     $('fs-kicker').textContent = last.company + ' · forecast for fiscal years ' + R[0].year + ' to ' + end;
@@ -2282,19 +2292,22 @@ dash.draw('ox-branch-rows', (tb) => {
     const rows = [['Revenue', B.rev[B.n], 'rev'], ['Gross profit', B.gp[B.n], 'gp'], ['Operating expenses', B.ox[B.n], 'ox'], ['Profit / (loss) from operation', op0, 'op'], ['Net income / (loss)', B.ni[B.n], 'ni'], ['Total equity', B.eq[B.n], 'eq']];
     const th = el('thead'), tr = el('tr'); ['₱ millions', last.year + ' actual', ...R.map((x) => String(x.year))].forEach((h) => { const x = el('th', h); x.scope = 'col'; tr.append(x); }); th.append(tr);
     const tb = el('tbody'); rows.forEach(([l, a, k]) => { const x = el('tr', null, /^(Net|Total)/.test(l) ? 'fs-t' : ''); x.append(el('td', l), el('td', mil(a)), ...R.map((o) => el('td', mil(o[k])))); tb.append(x); });
-    [['Sales change', B.last * 100, 'g', pct], ['Gross margin', B.gp[B.n] / B.rev[B.n] * 100, 'm', (x) => x.toFixed(1) + '%']].forEach(([l, a, k, f]) => { const x = el('tr'); x.append(el('td', l), el('td', f(a)), ...R.map((o) => el('td', f(o[k])))); tb.append(x); });
+    [['Sales change', B.last * 100, 'g', pct], ['  from your ' + B.fs.length + '-year pattern', null, 'pat', pct], ['  from the news and outlook', null, 'nw', pct], ['Gross margin', B.gp[B.n] / B.rev[B.n] * 100, 'm', (x) => x.toFixed(1) + '%']].forEach(([l, a, k, f]) => { const x = el('tr'); if (a == null) x.className = 'fs-i'; x.append(el('td', l.trim()), el('td', a == null ? '' : f(a)), ...R.map((o) => el('td', f(o[k])))); tb.append(x); });
     const be = el('tr'); be.append(el('td', 'Gross margin needed to break even'), el('td', (B.ox[B.n] / B.rev[B.n] * 100).toFixed(1) + '%'), ...R.map((o) => el('td', (o.ox / o.rev * 100).toFixed(1) + '%'))); tb.append(be);
     $('fc-table').replaceChildren(th, tb);
     const neg = R.find((x) => x.eq < 0);
     $('fc-warn').hidden = !neg; if (neg) $('fc-warn').textContent = 'With these numbers, losses use up all of the company’s equity by ' + neg.year + ' unless new capital comes in.';
     $('fc-how').replaceChildren(...[
       'Based on the ' + B.fs.length + ' full-year audited reports from ' + B.fs[0].year + ' to ' + last.year + '. Short or older years are left out because they are not comparable.',
-      'Sales: growth starts from the latest year’s change (' + pct(B.last * 100) + ') and slowly levels off, because past sales show no steady direction up or down.',
-      'Each year closes half of the remaining gap, so the biggest shifts come first. No random ups and downs are added.',
-      'Gross margin: starts from the latest year and heads toward the average of the last 3 years.',
+      'Sales changes in those years: ' + B.dr.map((x, i) => B.fs[i + 1].year + ' ' + pct(x * 100)).join(', ') + '.',
+      (B.kg < -.1 ? 'Sales: in your past reports, a better year was usually followed by a weaker one, and a weak year by a better one. The pattern row carries that up-and-down movement forward' : 'Sales: the forecast carries forward how each year followed the one before it') + ', settling around ' + pct(B.base.g) + ' a year. The swings get smaller because the later years are harder to predict.',
+      'News and outlook: compares the expected growth of the Philippine economy plus inflation in each coming year with the average of the years above. Economic growth is from the World Bank (December 2, 2026): 2.5% for 2026, 4.6% for 2027 and 5.0% for 2028. Inflation is from the Bangko Sentral ng Pilipinas (December 17, 2026): 5.9%, 5.2% and 3.3%. No official figures were used beyond 2028: growth is held at 5.0% and inflation at the 3% target.',
+      'Local news, not used in the math: the Philippine Retailers Association in Cebu expects retail sales there to keep shrinking for at least the first half of 2027 (SunStar, December 2026).',
+      'Assumption: your sales gain or lose one point for each point the economy runs above or below its recent average.',
+      'Gross margin: measured the same way from the same reports. It settles around ' + B.base.m.toFixed(1) + '%.',
       'Operating expenses: in your past reports, a 10% change in sales came with about a ' + (B.slope * 10).toFixed(0) + '% change in expenses, so expenses follow sales at that rate.',
       'Net income: 25% regular income tax on profits, and the same rate as a tax benefit on losses, as in your reports. If the company keeps losing money, that benefit may not be usable, so real losses could be larger. Minimum tax, casualty losses, new loans, new branches and new capital are not included.',
-      'Your sales have moved by about ' + (B.swing * 100).toFixed(0) + '% a year on average, up or down. Actual results can land well above or below this forecast, and the further out the year, the less certain it is.'
+      B.fs.length + ' years is a short history, and it includes the pandemic years, so the pattern is only a rough guide. Your sales have moved by about ' + (B.swing * 100).toFixed(0) + '% a year on average, up or down. Actual results can land well above or below this forecast, and the further out the year, the less certain it is.'
     ].map((x) => el('li', x)));
   };
   ['fc-g', 'fc-m', 'fc-e'].forEach((id) => $(id).addEventListener('input', () => {
