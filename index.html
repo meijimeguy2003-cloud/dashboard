@@ -2220,7 +2220,7 @@ dash.draw('ox-branch-rows', (tb) => {
     const tb = el('tbody');
     rows.forEach(([l, v]) => { const t = el('tr', null, /^(Gross profit|Net income|Total)/.test(l) && !/margin/.test(l) ? 'fs-t' : ''); t.append(el('td', l), ...v.map((x) => el('td', typeof x === 'string' ? x : mil(x)))); tb.append(t); });
     $('fs-alltable').replaceChildren(th, tb);
-    $('fs-allnote').textContent = (ys.some((y) => /\*/.test(y)) ? '* 2020 covers only 5 months (October 2019 to February 2020), because the fiscal year-end moved from September to February. ' : '') + 'Each year is taken from its own audited report. Click a year above to see its full statements.' + (fs.some((f) => f.year === 2019 && f.short === 'First Pac') ? ' 2019 net income was later restated to ₱38.6 million.' : '');
+    $('fs-allnote').textContent = (ys.some((y) => /\*/.test(y)) ? '* 2020 covers only 5 months (October 2019 to February 2020), because the fiscal year-end moved from September to February. ' : '') + 'Each year is taken from its own audited report. Click a year above to see its full statements.' + (fs.some((f) => f.year === 2019 && f.short === 'First Pac') ? ' 2019 net income was later restated; open 2019 to see the details.' : '');
   };
   const draw = () => {
     if (!all.length) return;
