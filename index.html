@@ -643,7 +643,7 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
     #birfs .fs-kpis .gz-big { font-size: 19px; white-space: nowrap; }
     #birfs .fs-kpis .gz-fc-card { padding: 16px; }
     #birfs .fs-remark { background-color: #fff7e6; border: 1px solid #f3d9a4; border-radius: 12px; padding: 10px 14px; font-size: 14px; line-height: 1.5; margin: 0 0 14px; }
-    #fc-charts, #fs-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; margin-bottom: 18px; }
+    #fs-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; margin-bottom: 18px; }
     #birfs .fs-area i.fs-fc { opacity: .45; }
     #birfs .fc-own { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin: 14px 0 16px; }
     #birfs .fc-own label { display: flex; align-items: center; gap: 8px; font-size: 13px; }
@@ -670,6 +670,7 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
     <div class="gz-bar" style="padding: 0; margin-bottom: 14px">
       <div class="gz-ctl" id="fs-co-ctl"><span class="gz-ctl-label">Company</span><div class="gz-seg" id="fs-co" role="group" aria-label="Company"></div></div>
       <div class="gz-ctl"><span class="gz-ctl-label">Fiscal year</span><div class="gz-seg" id="fs-yr" role="group" aria-label="Fiscal year"></div></div>
+      <div class="gz-ctl" id="fc-yr-ctl"><span class="gz-ctl-label">Forecast</span><div class="gz-seg" id="fc-yr" role="group" aria-label="Forecast year"></div></div>
     </div>
     <div id="fs-all" hidden>
       <div id="fs-charts"></div>
@@ -677,21 +678,14 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
       <p class="gz-note" id="fs-allnote" style="margin-top: 12px"></p>
     </div>
     <div id="fs-fc" hidden>
-      <div class="gz-bar" style="padding: 0; margin-bottom: 16px"><div class="gz-ctl"><span class="gz-ctl-label">Forecast year</span><div class="gz-seg" id="fc-yr" role="group" aria-label="Forecast year"></div></div></div>
-      <div id="fc-one" hidden>
+      <p class="fs-remark" id="fc-warn" hidden></p>
+      <div id="fc-one">
         <div class="gz-fc-cards" id="fc-one-cards" style="margin-bottom: 16px"></div>
         <h3 style="font-size: 14px; margin: 0 0 8px">Estimated income statement</h3>
         <div class="gz-wrap"><table class="gz-table" id="fc-one-inc"></table></div>
         <h3 style="font-size: 14px; margin: 20px 0 8px">Estimated expenses by account</h3>
         <div class="gz-wrap"><table class="gz-table" id="fc-one-opx"></table></div>
         <p class="gz-note" id="fc-one-note" style="margin-top: 12px"></p>
-      </div>
-      <div id="fc-five">
-      <div class="gz-fc-cards" id="fc-cards" style="margin-bottom: 16px"></div>
-      <p class="fs-remark" id="fc-warn" hidden></p>
-      <div id="fc-charts"></div>
-      <p class="gz-note" style="margin: -8px 0 14px">Solid bars are actual, lighter bars are forecast.</p>
-      <div class="gz-wrap"><table class="gz-table" id="fc-table"></table></div>
       </div>
       <details class="gz-foot" style="margin-top: 16px"><summary>Try your own numbers</summary>
       <div class="fc-own">
@@ -2261,7 +2255,7 @@ dash.draw('ox-branch-rows', (tb) => {
     $('fs-alltable').replaceChildren(th, tb);
     $('fs-allnote').textContent = (ys.some((y) => /\*/.test(y)) ? '* 2020 covers only 5 months (October 2019 to February 2020), because the fiscal year-end moved from September to February. ' : '') + 'Each year is taken from its own audited report. Click a year above to see its full statements.' + (fs.some((f) => f.year === 2019 && f.short === 'Pacific Inc') ? ' 2019 net income was later restated; open 2019 to see the details.' : fs.some((f) => f.year === 2020 && f.short === 'Pan Inc') ? ' 2020 was later restated; open 2020 to see the details.' : fs.some((f) => f.year === 2019 && f.short === 'Aveh Inc') ? ' 2019 was later restated; open 2019 to see the details. The business changed in 2023, so revenue from then on is not comparable with the years before.' : '');
   };
-  // 5-year forecast, worked out here from the unlocked statements
+  // Forecast, one tab for each of the next five years, worked out here from the unlocked statements
   // Philippine economy by calendar year: [real GDP growth %, inflation %]. Past: PSA. 2026 to 2028: World Bank (2 Dec 2026) and BSP (17 Dec 2026). After 2028: growth held at the 2028 level, inflation at the BSP 3% target.
   const ECON = {2020: [-9.5, 2.4], 2021: [5.7, 3.9], 2022: [7.6, 5.8], 2023: [5.5, 6.0], 2024: [5.7, 3.2], 2025: [4.4, 1.7], 2026: [2.5, 5.9], 2027: [4.6, 5.2], 2028: [5.0, 3.3]}, LATER = [5.0, 3.0];
   const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -2321,12 +2315,8 @@ dash.draw('ox-branch-rows', (tb) => {
     return out;
   };
   // One forecast year in detail, beside the year before it
-  let fcYr = 0;
   const drawFcYear = (B, R) => {
-    const i = R.findIndex((x) => x.year === fcYr), on = i >= 0, last = B.fs[B.n];
-    seg($('fc-yr'), [[0, 'All 5 years'], ...R.map((x) => [x.year, String(x.year)])], on ? fcYr : 0, (v) => { fcYr = v; });
-    $('fc-one').hidden = !on; $('fc-five').hidden = on;
-    if (!on) return;
+    const fcYr = yr, i = R.findIndex((x) => x.year === yr), last = B.fs[B.n];
     $('fs-kicker').textContent = last.company + ' · estimate for fiscal year ' + fcYr;
     const act = (l) => (find(last, 'inc', l) || [])[3] || 0;
     const base = {rev: B.rev[B.n], gp: B.gp[B.n], ox: B.ox[B.n], op: B.gp[B.n] - B.ox[B.n], ni: B.ni[B.n], eq: B.eq[B.n]};
@@ -2357,26 +2347,10 @@ dash.draw('ox-branch-rows', (tb) => {
   };
   const pct = (x) => (Math.abs(x) < .05 ? '' : x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toFixed(1) + '%';
   const drawFc = (mine) => {
-    const B = fcBasis(mine), last = B.fs[B.n], c = fcOwn || B.base, R = fcRun(B, c), end = R[4].year;
-    $('fs-kicker').textContent = last.company + ' · forecast for fiscal years ' + R[0].year + ' to ' + end;
+    const B = fcBasis(mine), last = B.fs[B.n], c = fcOwn || B.base, R = fcRun(B, c);
     drawFcYear(B, R);
-    $('fc-cards').replaceChildren(...[['Revenue in ' + end, 'rev', B.rev[B.n]], ['Net income / (loss) in ' + end, 'ni', B.ni[B.n]], ['Total equity in ' + end, 'eq', B.eq[B.n]]].map(([l, k, a]) => {
-      const x = el('div', null, 'gz-fc-card'), v = R[4][k], s = (z) => (z < 0 ? '−₱' : '₱') + mil(Math.abs(z)) + 'M', y = el('div', s(v), 'gz-big'); if (v < 0) y.style.color = 'var(--color-bad)';
-      x.append(el('h3', l), y, el('div', 'from ' + s(a) + ' in ' + last.year, 'gz-sub')); return x;
-    }));
     [['fc-g', c.g], ['fc-m', c.m], ['fc-e', c.e]].forEach(([id, v]) => { if (document.activeElement !== $(id)) $(id).value = v; });
     $('fc-reset').hidden = !fcOwn;
-    const ys = [...B.fs.map((f) => String(f.year)), ...R.map((x) => String(x.year))], from = B.n + 1;
-    $('fc-charts').replaceChildren();
-    bars($('fc-charts'), 'Revenue (₱ millions)', ys, [...B.rev, ...R.map((x) => x.rev)], from);
-    bars($('fc-charts'), 'Net income / (loss) (₱ millions)', ys, [...B.ni, ...R.map((x) => x.ni)], from);
-    const op0 = B.gp[B.n] - B.ox[B.n];
-    const rows = [['Revenue', B.rev[B.n], 'rev'], ['Gross profit', B.gp[B.n], 'gp'], ['Operating expenses' + (B.bc ? ' and borrowing cost' : ''), B.ox[B.n], 'ox'], ['Profit / (loss) from operation', op0, 'op'], ['Net income / (loss)', B.ni[B.n], 'ni'], ['Total equity', B.eq[B.n], 'eq']];
-    const th = el('thead'), tr = el('tr'); ['₱ millions', last.year + ' actual', ...R.map((x) => String(x.year))].forEach((h) => { const x = el('th', h); x.scope = 'col'; tr.append(x); }); th.append(tr);
-    const tb = el('tbody'); rows.forEach(([l, a, k]) => { const x = el('tr', null, /^(Net|Total)/.test(l) ? 'fs-t' : ''); x.append(el('td', l), el('td', mil(a)), ...R.map((o) => el('td', mil(o[k])))); tb.append(x); });
-    [['Sales change', B.last * 100, 'g', pct], ...(B.run ? [] : [['  from your ' + B.fs.length + '-year pattern', null, 'pat', pct], ['  from the news and outlook', null, 'nw', pct]]), ['Gross margin', B.gp[B.n] / B.rev[B.n] * 100, 'm', (x) => x.toFixed(1) + '%']].forEach(([l, a, k, f]) => { const x = el('tr'); if (a == null) x.className = 'fs-i'; x.append(el('td', l.trim()), el('td', a == null ? '' : f(a)), ...R.map((o) => el('td', f(o[k])))); tb.append(x); });
-    const be = el('tr'); be.append(el('td', 'Gross margin needed to break even'), el('td', (B.ox[B.n] / B.rev[B.n] * 100).toFixed(1) + '%'), ...R.map((o) => el('td', (o.ox / o.rev * 100).toFixed(1) + '%'))); tb.append(be);
-    $('fc-table').replaceChildren(th, tb);
     const neg = R.find((x) => x.eq < 0);
     $('fc-warn').hidden = !neg; if (neg) $('fc-warn').textContent = 'With these numbers, losses use up all of the company’s equity by ' + neg.year + ' unless new capital comes in.';
     if (B.run) return $('fc-how').replaceChildren(...[
@@ -2412,12 +2386,12 @@ dash.draw('ox-branch-rows', (tb) => {
     if (!cos.includes(co)) co = cos[0];
     const mine = all.filter((f) => f.short === co).sort((a, b) => b.year - a.year);
     const canFc = full(mine).length >= 4;
-    if (yr === 'fc' && !canFc) yr = mine[0].year;
-    const isFc = yr === 'fc', isAll = yr === 'all' && mine.length > 1;
+    const nxt = canFc ? [1, 2, 3, 4, 5].map((i) => mine[0].year + i) : [], isFc = nxt.includes(yr), isAll = yr === 'all' && mine.length > 1;
     const f = mine.find((x) => x.year === yr) || mine[0]; if (!isAll && !isFc) yr = f.year;
     const cols = f.cols || [String(f.year), String(f.prior)];
-    seg($('fs-co'), cos.map((c) => [c, c]), co, (v) => { co = v; fcOwn = null; fcYr = 0; });
-    seg($('fs-yr'), [...(mine.length > 1 ? [['all', 'All years']] : []), ...(canFc ? [['fc', '5-year forecast']] : []), ...mine.map((x) => [x.year, String(x.year)])], yr, (v) => { yr = v; });
+    seg($('fs-co'), cos.map((c) => [c, c]), co, (v) => { co = v; fcOwn = null; });
+    seg($('fs-yr'), [...(mine.length > 1 ? [['all', 'All years']] : []), ...mine.map((x) => [x.year, String(x.year)])], yr, (v) => { yr = v; });
+    $('fc-yr-ctl').hidden = !canFc; seg($('fc-yr'), nxt.map((x) => [x, String(x)]), yr, (v) => { yr = v; });
     seg($('fs-st'), ST.filter(([k]) => f[k]), st, (v) => { st = v; });
     $('fs-one').hidden = isAll || isFc; $('fs-fc').hidden = !isFc; $('fs-all').hidden = !isAll;
     if (isAll) return drawAll(mine);
