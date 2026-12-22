@@ -644,6 +644,13 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
     #birfs .fs-kpis .gz-fc-card { padding: 16px; }
     #birfs .fs-remark { background-color: #fff7e6; border: 1px solid #f3d9a4; border-radius: 12px; padding: 10px 14px; font-size: 14px; line-height: 1.5; margin: 0 0 14px; }
     #fs-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; margin-bottom: 18px; }
+    #birfs .fs-trio { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; margin-bottom: 18px; }
+    #birfs .fs-trio .fs-bars { min-width: 430px; } #tr-table td, #tr-table th { padding-left: 7px; padding-right: 7px; font-size: 13px; }
+    #birfs .fs-pair i.pv-s { left: 8%; right: 51%; } #birfs .fs-pair i.pv-v { left: 51%; right: 8%; background-color: var(--gz-pv, #f08c3a); }
+    #birfs .fs-pair span.pv-s { left: 0; right: 50%; } #birfs .fs-pair span.pv-v { left: 50%; right: 0; }
+    #birfs .fs-pair b { display: block; font-size: 13px; font-weight: 600; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    #birfs .fs-key { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; color: var(--color-fg-muted); margin: 0 0 6px; }
+    #birfs .fs-key i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; background-color: var(--gz-c0); }
     #birfs .fs-area i.fs-fc { opacity: .45; }
     #birfs .fc-own { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin: 14px 0 16px; }
     #birfs .fc-own label { display: flex; align-items: center; gap: 8px; font-size: 13px; }
@@ -676,6 +683,12 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
       <div id="fs-charts"></div>
       <div class="gz-wrap"><table class="gz-table" id="fs-alltable"></table></div>
       <p class="gz-note" id="fs-allnote" style="margin-top: 12px"></p>
+    </div>
+    <div id="fs-tr" hidden>
+      <div id="tr-pair" style="margin-bottom: 18px"></div>
+      <div class="fs-trio" id="tr-change"></div>
+      <div class="gz-wrap"><table class="gz-table" id="tr-table"></table></div>
+      <p class="gz-note" id="tr-note" style="margin-top: 12px; line-height: 1.6"></p>
     </div>
     <div id="fs-fc" hidden>
       <p class="fs-remark" id="fc-warn" hidden></p>
@@ -2226,18 +2239,61 @@ dash.draw('ox-branch-rows', (tb) => {
     b.addEventListener('click', () => { pick(v); draw(); }); return b;
   }));
   const find = (f, k, label) => f[k].find((r) => r[1].startsWith(label));
-  const bars = (box, title, ys, vals, from = 99) => {
+  const bars = (box, title, ys, vals, from = 99, fmt = (v) => (v < 0 ? '−' : '') + Math.round(Math.abs(v) / 1e6).toLocaleString('en-US')) => { // a null value is shown as a gap with a dash
     const hi = Math.max(0, ...vals), lo = Math.min(0, ...vals), span = hi - lo || 1, H = 150;
     const c = el('div', null, 'fs-chart'); c.append(el('h3', title));
     const p = el('div', null, 'fs-bars'); if (vals.length > 8) p.style.minWidth = vals.length * 40 + 'px';
     vals.forEach((v, i) => {
-      const col = el('div', null, 'fs-col'), area = el('div', null, 'fs-area'), b = el('i'), n = el('span', (v < 0 ? '−' : '') + Math.round(Math.abs(v) / 1e6).toLocaleString('en-US'));
+      const col = el('div', null, 'fs-col'), area = el('div', null, 'fs-area'), b = el('i'), n = el('span', v == null ? '–' : fmt(v)); b.hidden = v == null;
       const h = Math.max(2, Math.abs(v) / span * H), zero = -lo / span * H + 18;
       area.style.height = (H + 36) + 'px'; b.style.height = h + 'px'; b.style.bottom = (v < 0 ? zero - h : zero) + 'px'; b.className = (v < 0 ? 'fs-neg' : '') + (i >= from ? ' fs-fc' : '');
       n.style.bottom = (v < 0 ? zero - h - 17 : zero + h + 1) + 'px';
       area.append(b, n); col.append(area, el('em', ys[i])); p.append(col);
     });
     c.append(p); box.append(c);
+  };
+  // Sales, cost of sales and inventory in percent, year by year
+  const drawTrend = (mine, canFc) => {
+    const fs = mine.slice().reverse(), last = mine[0], short5 = (f) => /^5-month/.test(f.period), five = fs.some(short5);
+    const p1 = (v) => v == null ? '–' : (v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + '%', pS = (v) => v == null ? '–' : (v > 0 ? '+' : '') + p1(v);
+    const cols = fs.map((f) => {
+      const no = [0, 0, 0, null, null], pick = (k, ...ls) => ls.map((l) => find(f, k, l)).find(Boolean) || no, s = pick('inc', 'Revenue', 'Sales', 'Net sales'), c = pick('inc', 'Cost of'), v = pick('bal', 'Inventor', 'Merchandise inventor'), g = (x) => x[3] != null && x[4] ? (x[3] / x[4] - 1) * 100 : null;
+      return {y: f.year + (short5(f) ? '*' : ''), s: s[3], c: c[3], v: v[3], ds: f.uneven ? null : g(s), dc: f.uneven ? null : g(c), dv: g(v), pc: c[3] != null && s[3] ? c[3] / s[3] * 100 : null, pv: short5(f) || v[3] == null || !s[3] ? null : v[3] / s[3] * 100};
+    });
+    const est = canFc && last.year < Math.max(...all.map((f) => f.year)), from = est ? cols.length : 99;
+    if (est) { // the next year is not filed yet: forecast sales and cost, inventory at the latest share of sales
+      const B = fcBasis(mine), x = fcRun(B, B.base)[0], z = cols[cols.length - 1], c = x.rev - x.gp, v = x.rev * z.pv / 100;
+      cols.push({y: x.year + ' est.', s: x.rev, c, v, ds: (x.rev / z.s - 1) * 100, dc: (c / z.c - 1) * 100, dv: (v / z.v - 1) * 100, pc: c / x.rev * 100, pv: z.pv});
+    }
+    const ys = cols.map((c) => c.y), get = (k) => cols.map((c) => c[k]);
+    $('fs-kicker').textContent = last.company + ' · trend in percent, ' + fs[0].year + ' to ' + parseInt(ys[ys.length - 1], 10);
+    { // sales beside inventory, same peso scale
+      const box = el('div', null, 'fs-chart'), key = el('div', null, 'fs-key'), p = el('div', null, 'fs-bars fs-pair'), hi = Math.max(...cols.map((c) => Math.max(c.s, c.v))), H = 190;
+      [['Sales for the year', ''], ['Inventory at year-end', '#f08c3a']].forEach(([t, c]) => { const k = el('div'), i = el('i'); if (c) i.style.backgroundColor = c; k.append(i, t); key.append(k); });
+      p.style.minWidth = cols.length * 84 + 'px';
+      cols.forEach((c, i) => {
+        const col = el('div', null, 'fs-col'), area = el('div', null, 'fs-area'); area.style.height = H + 22 + 'px';
+        [['pv-s', c.s, 'Sales'], ['pv-v', c.v, 'Inventory']].forEach(([k, v, t]) => {
+          const b = el('i', null, k + (i >= from ? ' fs-fc' : '')), n = el('span', v == null ? '–' : Math.round(v / 1e6).toLocaleString('en-US'), k), h = v == null ? 0 : Math.max(2, v / hi * H);
+          b.style.height = h + 'px'; b.style.bottom = '0'; n.style.bottom = h + 1 + 'px'; b.title = n.title = t + ' ' + c.y + ': ' + peso(Math.round(v)); area.append(b, n);
+        });
+        col.append(area, el('em', c.y), el('b', p1(c.pv))); p.append(col);
+      });
+      box.append(el('h3', 'Sales vs inventory (₱ millions)'), key, p, el('p', 'The % under each year is inventory as a share of that year’s sales. A rising % means stock is growing faster than sales.', 'gz-note')); box.lastChild.style.marginTop = '10px';
+      $('tr-pair').replaceChildren(box);
+    }
+    $('tr-change').replaceChildren();
+    bars($('tr-change'), 'Cost of sales, % of sales', ys, get('pc'), from, p1);
+    bars($('tr-change'), 'Sales, change from the year before', ys, get('ds'), from, pS); bars($('tr-change'), 'Cost of sales, change from the year before', ys, get('dc'), from, pS); bars($('tr-change'), 'Inventory, change from the year before', ys, get('dv'), from, pS);
+    const th = el('thead'), tr = el('tr'); ['', ...ys].forEach((h) => { const x = el('th', h || 'Amounts in ₱'); x.scope = 'col'; tr.append(x); }); th.append(tr);
+    const tb = el('tbody'), n = (v) => v == null ? '–' : num(Math.round(v));
+    [['Sales', 's', n, 1], ['Change', 'ds', pS], ['Cost of sales', 'c', n, 1], ['Change', 'dc', pS], ['% of sales', 'pc', p1], ['Inventory at year-end', 'v', n, 1], ['Change', 'dv', pS], ['% of a year’s sales', 'pv', p1]].forEach(([l, k, f, bold]) => {
+      const t = el('tr', null, bold ? 'fs-t' : 'fs-i'); t.append(el('td', l), ...cols.map((c) => el('td', f(c[k])))); tb.append(t);
+    });
+    $('tr-table').replaceChildren(th, tb);
+    $('tr-note').textContent = 'Each change is against the year-before figure printed in the same report, so later corrections do not distort it.'
+      + (five ? ' * 2020 covers only 5 months, so its sales and cost changes, and those of 2021, are left out (–).' : '')
+      + (est ? ' ' + ys[ys.length - 1].replace(' est.', '') + ' is an estimate (lighter bars): sales and cost of sales come from the forecast, and inventory is assumed to stay at the ' + last.year + ' share of sales.' : '');
   };
   const drawAll = (mine) => {
     const fs = mine.slice().reverse(), ys = fs.map((f) => f.year + (/^5-month/.test(f.period) ? '*' : ''));
@@ -2385,15 +2441,16 @@ dash.draw('ox-branch-rows', (tb) => {
     if (!cos.includes(co)) co = cos[0];
     const mine = all.filter((f) => f.short === co).sort((a, b) => b.year - a.year);
     const canFc = full(mine).length >= 4;
-    const nxt = canFc ? [1, 2, 3, 4, 5].map((i) => mine[0].year + i) : [], isFc = nxt.includes(yr), isAll = yr === 'all' && mine.length > 1;
-    const f = mine.find((x) => x.year === yr) || mine[0]; if (!isAll && !isFc) yr = f.year;
+    const nxt = canFc ? [1, 2, 3, 4, 5].map((i) => mine[0].year + i) : [], isFc = nxt.includes(yr), isAll = yr === 'all' && mine.length > 1, isTr = yr === 'trend' && mine.length > 1;
+    const f = mine.find((x) => x.year === yr) || mine[0]; if (!isAll && !isFc && !isTr) yr = f.year;
     const cols = f.cols || [String(f.year), String(f.prior)];
     seg($('fs-co'), cos.map((c) => [c, c]), co, (v) => { co = v; fcOwn = null; });
-    seg($('fs-yr'), [...(mine.length > 1 ? [['all', 'All years']] : []), ...mine.map((x) => [x.year, String(x.year)])], yr, (v) => { yr = v; });
+    seg($('fs-yr'), [...(mine.length > 1 ? [['all', 'All years'], ['trend', 'Trend %']] : []), ...mine.map((x) => [x.year, String(x.year)])], yr, (v) => { yr = v; });
     $('fc-yr-ctl').hidden = !canFc; seg($('fc-yr'), nxt.map((x) => [x, String(x)]), yr, (v) => { yr = v; });
     seg($('fs-st'), ST.filter(([k]) => f[k]), st, (v) => { st = v; });
-    $('fs-one').hidden = isAll || isFc; $('fs-fc').hidden = !isFc; $('fs-all').hidden = !isAll;
+    $('fs-one').hidden = isAll || isFc || isTr; $('fs-tr').hidden = !isTr; $('fs-fc').hidden = !isFc; $('fs-all').hidden = !isAll;
     if (isAll) return drawAll(mine);
+    if (isTr) return drawTrend(mine, canFc);
     if (isFc) return drawFc(mine);
     $('fs-kicker').textContent = f.company + ' · ' + f.period;
     $('fs-remark').textContent = f.remark || ''; $('fs-remark').hidden = !f.remark;
