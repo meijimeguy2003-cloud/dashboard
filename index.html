@@ -1813,10 +1813,10 @@ dash.draw('store-rows', (tb) => {
 // Expenses and profit after expenses, beside the sales cards.
 // Sales stores are named without "Gaisano "; expense branches with it.
 dash.calc('net_profit', {
-  inputs: ['monthly', 'opex'],
+  inputs: ['monthly', 'opex', 'opex_years'],
   title: 'Expenses and profit after expenses for the chosen period',
-  description: 'Expenses from the OPEX workbook for the same months as the sales cards: all branches and head offices, or the chosen store only. Profit after expenses is sales minus purchases minus expenses.',
-  fn: (monthly, opex) => {
+  description: 'Expenses for the same months as the sales cards: all branches and head offices, or the chosen store only. 2026 comes from the monthly OPEX workbook; 2024 and 2025 from the yearly OPEX summary reports, so they show for a full year and all stores only. Profit after expenses is sales minus purchases minus expenses.',
+  fn: (monthly, opex, opex_years) => {
     const {view = 'month', store = '', dept = 'all', month = '', year = ''} = dash.params();
     const mm = gz.months(monthly, store, dept);
     const keys = [...mm.keys()];
@@ -1830,7 +1830,17 @@ dash.calc('net_profit', {
     if (!oxMonths.length) return [{...base, note: 'No expense data loaded'}];
     if (dept !== 'all') return [{...base, note: 'Expenses aren’t split by business · choose Both'}];
     const have = new Set(oxMonths);
-    if (!cur.every((k) => have.has(k))) return [{...base, note: 'Expenses only from ' + gz.label(oxMonths[0]) + ' · pick a 2026 month or year'}];
+    if (!cur.every((k) => have.has(k))) {
+      const y = cur[0].slice(0, 4), yr = (opex_years || []).filter((r) => String(r.year) === y);
+      if (view === 'all') return [{...base, note: 'Expenses start in 2024 · choose Per year'}];
+      if (!yr.length) return [{...base, note: 'No expense report for ' + y + ' · pick 2024 or later'}];
+      if (store) return [{...base, note: y + ' expenses are company totals, not per branch · choose All stores'}];
+      if (view !== 'year' || cur.length !== 12) return [{...base, note: y + ' expenses are a yearly total · choose Per year'}];
+      const e = yr.reduce((a, r) => a + (+r.amount || 0), 0);
+      const [s, p] = cur.reduce((a, k) => [a[0] + mm.get(k).s, a[1] + mm.get(k).p], [0, 0]);
+      const net = s - p - e;
+      return [{...base, expenses: gz.r1(e, 2), expenses_pct: s ? gz.r1(e / s * 100) : null, net_profit: gz.r1(net, 2), net_pct: s ? gz.r1(net / s * 100) : null}];
+    }
     const want = new Set(cur);
     const rows = opex.filter((r) => want.has(r.month) && (!store || r.branch.replace(/^Gaisano /, '') === store));
     if (store && !rows.length) return [{...base, note: 'No expenses found for this store'}];
