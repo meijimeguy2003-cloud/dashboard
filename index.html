@@ -291,7 +291,7 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 <h1 class="gz-title">Business overview</h1>
 </div>
 </div>
-<p class="gz-units">Amounts in Philippine pesos (₱) · chart axes in millions (M)</p>
+<p class="gz-units">Amounts in Philippine pesos (₱) · chart scales in millions (M)</p>
 </header>
 <style>
   .gz-tabs { display: flex; gap: 6px; padding: 6px; background-color: var(--color-panel); border-radius: 999px; margin: 0 0 var(--gz-gap); width: fit-content; max-width: 100%; box-sizing: border-box; }
@@ -775,6 +775,9 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
       #branch-forecast .gz-seg { flex-wrap: wrap; border-radius: 20px; }
       #branch-forecast .bf-all td, #branch-forecast .bf-all th { padding-left: 7px; padding-right: 7px; }
       #branch-forecast .bf-all { font-size: 13px; }
+      #branch-forecast .bf-all th:first-child, #branch-forecast .bf-all td:first-child { position: sticky; left: 0; z-index: 1; }
+      #branch-forecast .bf-all td:first-child { background-color: #fff; }
+      #branch-forecast .bf-all tr.gz-sel td:first-child { background-color: #eeeefa; }
       #branch-forecast .bf-all td.bf-act { background-color: var(--color-panel); }
       @media (max-width: 560px) { #branch-forecast .gz-table td:first-child { white-space: normal; min-width: 104px; } #branch-forecast .gz-table td, #branch-forecast .gz-table th { padding-left: 7px; padding-right: 7px; } }
     </style>
@@ -2239,7 +2242,7 @@ dash.draw('bf-all-rows', (tb) => {
   const t = dash.data('branch_forecast_years');
   if (t.status !== 'ok' || !t.data) { tb.replaceChildren(); return; }
   const {bf_br = '', bf_v = 'sales'} = dash.params();
-  const f0 = d3.format(',.0f');
+  const f0 = d3.format(',.2f');
   const td = (text, cls) => { const c = document.createElement('td'); c.textContent = text; if (cls) c.className = cls; return c; };
   tb.replaceChildren(...t.data.map((r) => {
     const tr = document.createElement('tr');
@@ -2342,20 +2345,21 @@ dash.draw('oy-chart', (el) => {
   const rows = dash.data('opex_year_totals').data || [];
   el.replaceChildren();
   if (!rows.length) return;
-  const W = el.clientWidth || 640, bh = 30, gap = 10, ml = 96, mr = 78, H = rows.length * (bh + gap);
+  const W = el.clientWidth || 640, bh = 30, gap = 10, ml = 96, H = rows.length * (bh + gap);
   const svg = d3.select(el).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', 'Total expenses: ' + rows.map((r) => r.label + ' ' + gz.money(r.total)).join(', '));
+  const mr = gzc.textW(svg, rows.map((r) => gz.money(r.total))) * 1.12 + 14; // room for the exact amount, in bold
   const x = d3.scaleLinear().domain([0, d3.max(rows, (r) => r.total) || 1]).range([0, W - ml - mr]);
   rows.forEach((r, i) => {
     const y = i * (bh + gap);
     svg.append('text').attr('x', 0).attr('y', y + bh / 2).attr('dy', '.35em').text(r.label);
     svg.append('rect').attr('x', ml).attr('y', y).attr('width', Math.max(0, x(r.total))).attr('height', bh).attr('rx', 6).style('fill', dash.colors[0]).style('opacity', i === 2 ? 0.45 : 1);
-    svg.append('text').attr('x', ml + x(r.total) + 8).attr('y', y + bh / 2).attr('dy', '.35em').text('₱' + d3.format(',.0f')(r.total / 1e6) + 'M').style('font-weight', 600);
+    svg.append('text').attr('x', ml + x(r.total) + 8).attr('y', y + bh / 2).attr('dy', '.35em').text(gz.money(r.total)).style('font-weight', 600);
   });
 });
 dash.draw('oy-rows', (tb) => {
   const t = dash.data('opex_by_year');
   if (t.status !== 'ok' || !t.data) { tb.replaceChildren(); return; }
-  const f0 = d3.format(',.0f');
+  const f0 = d3.format(',.2f');
   const td = (text) => { const c = document.createElement('td'); c.textContent = text; return c; };
   tb.replaceChildren(...t.data.map((r, i) => {
     const tr = document.createElement('tr');
@@ -2809,7 +2813,7 @@ dash.draw('ox-branch-rows', (tb) => {
     $('fs-kpis').replaceChildren(...[['Revenue', row('inc', 'Revenue')], ['Gross profit', row('inc', 'Gross profit')], ['Net income / (loss)', row('inc', 'Net income / (loss) for the period')], ['Total assets', row('bal', 'Total assets')], ['Total equity', row('bal', 'Total equity')]].filter((x) => x[1]).map(([label, r], i) => {
       const c = el('div', null, 'gz-fc-card'); c.append(el('h3', label), el('div', peso(r[3]), 'gz-big'));
       const s = el('div', null, 'gz-sub'), d = r[3] - r[4];
-      if (!(f.uneven && i < 3)) s.append(el('span', r[3] > 0 && r[4] > 0 ? (d >= 0 ? '▲ ' : '▼ ') + Math.abs(d / r[4] * 100).toFixed(1) + '%' : (d >= 0 ? '▲ better by ' : '▼ worse by ') + '₱' + (Math.abs(d) / 1e6).toFixed(1) + 'M', 'gz-chip ' + (d >= 0 ? 'gz-up' : 'gz-down')));
+      if (!(f.uneven && i < 3)) s.append(el('span', r[3] > 0 && r[4] > 0 ? (d >= 0 ? '▲ ' : '▼ ') + Math.abs(d / r[4] * 100).toFixed(1) + '%' : (d >= 0 ? '▲ better by ' : '▼ worse by ') + '₱' + Math.abs(d).toLocaleString('en-US', {maximumFractionDigits: 2}), 'gz-chip ' + (d >= 0 ? 'gz-up' : 'gz-down')));
       s.append(el('span', (f.uneven && i < 3 ? '' : 'from ') + peso(r[4]) + ' in ' + (f.uneven && i < 3 ? cols[1] : f.prior)));
       c.append(s); return c;
     }));
